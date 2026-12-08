@@ -1,3 +1,17 @@
+* 2026-12 3.2.0-1
+ - Maintained at https://github.com/mhatta/i2p.plugins.orchid;
+   signed by mhatta@mhatta.org.  Remove the old plugin before installing.
+ - Use Orchid 3.2.0, unmodified, in place of the fork of Orchid 1.2.2:
+   v3 onion services, ntor-v3, congestion control, WebTunnel bridges,
+   current directory authorities and protocols
+ - orchid.config: option names of Orchid 3.x (Tor's names); unknown
+   options are logged and skipped
+ - Tor's geoip database (IPFire Location) in place of MaxMind GeoIP.dat
+ - Outproxy sockets honor socket timeouts
+ - Requires I2P 2.11.0 and Java 17
+ - su3 only; no more pack200 or xpi2p
+ - Circuit status shown as plain text for now
+
 * 2019-08-21 1.2.2-0.6
  - Overhaul front-end to use full html output and a default light theme
  - Enable GeoIP lookups for nodes to permit display of flags

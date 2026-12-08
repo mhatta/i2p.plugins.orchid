@@ -1,30 +1,38 @@
 #!/bin/sh
 #
-#  basic packaging up of a plugin
+#  Package and sign a plugin as an su3 file.
 #
 #  usage: makeplugin.sh plugindir
 #
+#  The su3 signing key is kept in $PLUGIN_KEY_DIR (default ~/.i2p-plugin-keys),
+#  under the name of the signer in plugindir/plugin.config:
+#  mhatta_at_mhatta.org.ks (private, in a Java keystore) and
+#  mhatta_at_mhatta.org.crt (the certificate routers need to verify the plugin).
+#  If there is no key yet, one is made; keytool asks for the keystore
+#  password twice.  The password is read from standard input.
+#
+#  i2p.jar is taken from $I2PJAR, or from $I2P/lib, or ../i2p/pkg-temp/lib.
+#
 #  zzz 2010-02
 #  zzz 2014-08 added support for su3 files
+#  2026-12 su3 only: no more xpi2p, the format of the DSA-SHA1 keys
 #
 
-if [ -z "$I2P" -a -d "$PWD/../i2p/pkg-temp" ]; then
-	export I2P=$PWD/../i2p/pkg-temp
+if [ -z "$I2PJAR" ]; then
+	if [ -z "$I2P" -a -d "$PWD/../i2p/pkg-temp" ]; then
+		I2P=$PWD/../i2p/pkg-temp
+	fi
+	I2PJAR=$I2P/lib/i2p.jar
 fi
 
-if [ ! -d "$I2P" ]; then
-	echo "Can't locate your I2P installation. Please add a environment variable named I2P with the path to the folder as value"
-	echo "On OSX this solved with running: export I2P=/Applications/i2p if default install directory is used."
+if [ ! -f "$I2PJAR" ]; then
+	echo "Can't find i2p.jar. Set I2PJAR to its path, or I2P to the I2P installation directory."
+	echo "On macOS with the default installation: export I2P=/Applications/i2p"
 	exit 1
 fi
 
-CPATH=$I2P/lib/i2p.jar:/usr/share/java/gnu-getopt.jar
-PUBKEYDIR=$HOME/.i2p-plugin-keys
-PUBKEYFILE=$PUBKEYDIR/plugin-public-signing.key
-PRIVKEYFILE=$PUBKEYDIR/plugin-private-signing.key
-B64KEYFILE=$PUBKEYDIR/plugin-public-signing.txt
-PUBKEYSTORE=$PUBKEYDIR/plugin-su3-public-signing.crt
-PRIVKEYSTORE=$PUBKEYDIR/plugin-su3-keystore.ks
+CPATH=$I2PJAR
+KEYDIR=${PLUGIN_KEY_DIR:-$HOME/.i2p-plugin-keys}
 KEYTYPE=RSA_SHA512_4096
 
 # put your files in here
@@ -45,43 +53,41 @@ then
 	exit 1
 fi
 
-SIGNER=`grep '^signer=' "$PLUGINDIR/$PC"`
-if [ "$?" -ne "0" ]
+SIGNER=`grep '^signer=' "$PLUGINDIR/$PC" | cut -f 2 -d '='`
+if [ -z "$SIGNER" ]
 then
 	echo "You must have a signer name in $PC"
-	echo 'For example name=foo'
+	echo 'For example signer=you@example.org'
 	exit 1
 fi
-SIGNER=`echo $SIGNER | cut -f 2 -d '='`
 
-if [ ! -f "$PRIVKEYFILE" ]
+# file names as routers look them up in certificates/plugin/
+KEYNAME=`echo "$SIGNER" | sed s/@/_at_/`
+PUBKEYSTORE=$KEYDIR/$KEYNAME.crt
+PRIVKEYSTORE=$KEYDIR/$KEYNAME.ks
+
+if [ ! -f "$PRIVKEYSTORE" -a ! -t 0 ]
 then
-	echo "Creating new XPI2P DSA keys"
-	mkdir -p "$PUBKEYDIR" || exit 1
-	java -cp "$CPATH" net.i2p.crypto.TrustedUpdate keygen "$PUBKEYFILE" "$PRIVKEYFILE" || exit 1
-	java -cp "$CPATH" net.i2p.data.Base64 encode "$PUBKEYFILE" "$B64KEYFILE" || exit 1
-	rm -rf logs/
-	chmod 444 "$PUBKEYFILE" "$B64KEYFILE"
-	chmod 400 "$PRIVKEYFILE"
-	echo "Created new XPI2P keys: $PUBKEYFILE $PRIVKEYFILE"
+	# keytool asks for a new password twice; ant gives it only once
+	echo "There is no su3 signing key for $SIGNER yet. Make one first, from a terminal:"
+	echo "  mkdir -p $KEYDIR && chmod 700 $KEYDIR"
+	echo "  java -cp $CPATH net.i2p.crypto.SU3File keygen -t $KEYTYPE $PUBKEYSTORE $PRIVKEYSTORE $SIGNER"
+	exit 1
 fi
 
 if [ ! -f "$PRIVKEYSTORE" ]
 then
 	echo "Creating new SU3 $KEYTYPE keys for $SIGNER"
-	java -cp "$CPATH" net.i2p.crypto.SU3File keygen -t $KEYTYPE "$PUBKEYSTORE" "$PRIVKEYSTORE" $SIGNER || exit 1
+	mkdir -p "$KEYDIR" || exit 1
+	chmod 700 "$KEYDIR"
+	java -cp "$CPATH" net.i2p.crypto.SU3File keygen -t $KEYTYPE "$PUBKEYSTORE" "$PRIVKEYSTORE" "$SIGNER" || exit 1
 	echo '*** Save your password in a safe place!!! ***'
 	rm -rf logs/
-	# copy to the router dir so verify will work
-        CDIR=$I2P/certificates/plugin
-	mkdir -p "$CDIR" || exit 1
-	CFILE=$CDIR/`echo $SIGNER | sed s/@/_at_/`.crt
-	cp "$PUBKEYSTORE" "$CFILE"
 	chmod 444 "$PUBKEYSTORE"
 	chmod 400 "$PRIVKEYSTORE"
-	chmod 644 "$CFILE"
 	echo "Created new SU3 keys: $PUBKEYSTORE $PRIVKEYSTORE"
-	echo "Copied public key to $CFILE for testing"
+	echo "Routers need $PUBKEYSTORE as certificates/plugin/$KEYNAME.crt"
+	echo "in their configuration directory to install the plugin."
 fi
 
 rm -f plugin.zip
@@ -111,39 +117,32 @@ DATE=`date '+%s000'`
 echo "date=$DATE" >> $PCT || exit 1
 mv $PCT $PC || exit 1
 
-# add our Base64 key
+# su3 plugins carry no key= line
 grep -v '^key=' $PC > $PCT
-B64KEY=`cat "$B64KEYFILE"`
-echo "key=$B64KEY" >> $PCT || exit 1
 mv $PCT $PC || exit 1
 
 # zip it
 zip -r "$OPWD/plugin.zip" * || exit 1
 
-# get the version and use it for the sud header
+# get the version and use it for the su3 header
 VERSION=`grep '^version=' $PC | cut -f 2 -d '='`
 # get the name and use it for the file name
 NAME=`grep '^name=' $PC | cut -f 2 -d '='`
-XPI2P=${NAME}.xpi2p
 SU3=${NAME}.su3
 cd "$OPWD"
 
 # sign it
 echo 'Signing. ...'
-java -cp "$CPATH" net.i2p.crypto.TrustedUpdate sign plugin.zip "$XPI2P" "$PRIVKEYFILE" "$VERSION" || exit 1
 java -cp "$CPATH" net.i2p.crypto.SU3File sign -c PLUGIN -t $KEYTYPE plugin.zip "$SU3" "$PRIVKEYSTORE" "$VERSION" "$SIGNER" || exit 1
 rm -f plugin.zip
 
 # verify
 echo 'Verifying. ...'
-java -cp "$CPATH" net.i2p.crypto.TrustedUpdate showversion "$XPI2P" || exit 1
-java -cp "$CPATH" -Drouter.trustedUpdateKeys=$B64KEY net.i2p.crypto.TrustedUpdate verifysig "$XPI2P" || exit 1
 java -cp "$CPATH" net.i2p.crypto.SU3File showversion "$SU3" || exit 1
 java -cp "$CPATH" net.i2p.crypto.SU3File verifysig -k "$PUBKEYSTORE" "$SU3" || exit 1
 rm -rf logs/
 
-echo 'Plugin files created: '
-wc -c "$XPI2P"
+echo 'Plugin file created: '
 wc -c "$SU3"
 
 exit 0

@@ -7,7 +7,6 @@
      <load-on-startup>1</load-on-startup>
     </servlet>
 
-    <!-- precompiled servlets -->
 
     <servlet-mapping> 
       <servlet-name>net.i2p.orchid.web.OrchidServlet</servlet-name>

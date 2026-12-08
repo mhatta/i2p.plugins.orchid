@@ -8,6 +8,10 @@
     <property name="orchid.url" value="https://github.com/mhatta/Orchid/releases/download/v${orchid.version}/Orchid-${orchid.version}.jar" />
     <property name="orchid.jar" location="lib/Orchid-${orchid.version}.jar" />
 
+    <!-- I2P, built from source (i2p.i2p); see src/build.xml -->
+    <property name="i2pbase" location="../i2p.i2p" />
+    <property name="i2plib" location="${i2pbase}/build" />
+
     <!-- Tor's geoip database (Debian/Ubuntu: tor-geoipdb) -->
     <property name="geoip.file" location="/usr/share/tor/geoip" />
 
@@ -43,10 +47,11 @@
         <echo message="WARNING: ${geoip.file} not found; building without a geoip database" />
     </target>
 
-    <target name="plugin" depends="war"> 
+    <target name="plugin" depends="war">
         <!-- get version number -->
         <buildnumber file="scripts/build.number" />
-        <property name="release.number" value="1.2.2-0.6" />
+        <!-- the version of Orchid, and the revision of the plugin for it -->
+        <property name="release.number" value="${orchid.version}-1" />
 
         <!-- Orchid itself, and its license -->
         <copy file="${orchid.jar}" tofile="plugin/lib/orchid-lib.jar" overwrite="true" />
@@ -58,47 +63,41 @@
         <!-- Tor's geoip database, if there is one -->
         <antcall target="geoip" />
 
-        <!-- make the update xpi2p -->
+        <!-- the plugin's own code -->
+        <copy file="src/build/orchid.jar" todir="plugin/lib/" overwrite="true" />
+        <copy file="src/build/orchid.war.jar" tofile="plugin/console/webapps/orchid.war" overwrite="true" />
+
+        <!-- make the update su3, which keeps the installed orchid.config -->
         <copy file="LICENSE.txt" todir="plugin/" overwrite="true" />
         <copy file="README.txt" todir="plugin/" overwrite="true" />
         <copy file="CHANGES.txt" todir="plugin/" overwrite="true" />
+        <delete file="plugin/orchid.config" />
         <copy file="scripts/plugin.config" todir="plugin/" overwrite="true" />
-        <exec executable="echo" osfamily="unix" failonerror="true" output="plugin/plugin.config" append="true">
-            <arg value="update-only=true" />
-        </exec>
-        <exec executable="echo" osfamily="unix" failonerror="true" output="plugin/plugin.config" append="true">
-            <arg value="version=${release.number}-b${build.number}" />
-        </exec>
-        <exec executable="pack200" failonerror="true">
-            <arg value="-g" />
-            <arg value="plugin/lib/orchid.jar.pack" />
-            <arg value="src/build/orchid.jar" />
-        </exec>
-        <exec executable="pack200" failonerror="true">
-            <arg value="-g" />
-            <arg value="plugin/console/webapps/orchid.war.pack" />
-            <arg value="src/build/orchid.war.jar" />
-        </exec>
-        <input message="Enter su3 signing key password:" addproperty="release.password.su3" />
+        <echo file="plugin/plugin.config" append="true">update-only=true
+version=${release.number}-b${build.number}
+</echo>
+        <input message="Enter su3 signing key password:" addproperty="release.password.su3">
+            <handler classname="org.apache.tools.ant.input.SecureInputHandler" />
+        </input>
         <fail message="You must enter a password." >
             <condition>
                 <equals arg1="${release.password.su3}" arg2=""/>
             </condition>
         </fail>
-        <!-- this will fail if no su3 keys exist, as it needs the password twice -->
+        <!-- this fails if there is no su3 key yet; makeplugin.sh says how to make one -->
         <exec executable="scripts/makeplugin.sh" inputstring="${release.password.su3}" failonerror="true" >
+            <env key="I2PJAR" file="${i2plib}/i2p.jar" />
             <arg value="plugin" />
         </exec>
-        <move file="orchid.xpi2p" tofile="orchid-update.xpi2p" overwrite="true" />
         <move file="orchid.su3" tofile="orchid-update.su3" overwrite="true" />
 
-        <!-- make the install xpi2p -->
+        <!-- make the install su3, with a default orchid.config -->
         <copy file="scripts/orchid.config" todir="plugin/" overwrite="true" />
         <copy file="scripts/plugin.config" todir="plugin/" overwrite="true" />
-        <exec executable="echo" osfamily="unix" failonerror="true" output="plugin/plugin.config" append="true">
-            <arg value="version=${release.number}-b${build.number}" />
-        </exec>
+        <echo file="plugin/plugin.config" append="true">version=${release.number}-b${build.number}
+</echo>
         <exec executable="scripts/makeplugin.sh" inputstring="${release.password.su3}" failonerror="true" >
+            <env key="I2PJAR" file="${i2plib}/i2p.jar" />
             <arg value="plugin" />
         </exec>
     </target>
@@ -115,20 +114,14 @@
         <delete file="plugin/i2ptunnel.config" />
         <delete file="plugin/orchid.config" />
         <delete file="plugin/plugin.config" />
-        <delete file="plugin/lib/orchid.jar.pack" />
-        <delete file="plugin/lib/orchid-lib.jar" />
+        <delete dir="plugin/lib" />
+        <delete dir="plugin/console/webapps" />
         <delete dir="plugin/geoip" />
         <delete dir="plugin/licenses" />
         <delete dir="build" />
-        <!-- following two removed in 0.5 -->
-        <delete file="plugin/lib/xmlrpc-common.jar.pack" />
-        <delete file="plugin/lib/xmlrpc-client.jar.pack" />
-        <delete file="plugin/console/webapps/orchid.war.pack" />
         <delete file="plugin/LICENSE.txt" />
         <delete file="plugin/README.txt" />
         <delete file="plugin/CHANGES.txt" />
-        <delete file="orchid.xpi2p" />
-        <delete file="orchid-update.xpi2p" />
         <delete file="orchid.su3" />
         <delete file="orchid-update.su3" />
     </target>

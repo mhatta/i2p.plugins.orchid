@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project basedir="." default="all" name="orchid">
+    <!-- i2p.i2p, built with "ant buildCore" or a full build -->
     <property name="i2pbase" value="../../i2p.i2p"/>
     <property name="i2plib" value="${i2pbase}/build"/>
     <property name="jettylib" value="${i2pbase}/apps/jetty/jettylib"/>
-    <path id="cp">
-        <pathelement path="${java.class.path}" />
-        <pathelement location="${orchid.jar}" />
-        <pathelement location="${i2plib}/i2p.jar" />
-        <pathelement location="${jettylib}/jasper-runtime.jar" />
-        <pathelement location="${jettylib}/javax.servlet.jar" />
-        <pathelement location="${jettylib}/jetty-util.jar" />
-    </path>
+    <!-- the Servlet API of I2P's Jetty (Jetty 12 ee8, javax.servlet) -->
+    <property name="servlet.jar" value="${jettylib}/javax.servlet.jar"/>
 
     <target name="all" depends="clean, build" />
     <target name="build" depends="jar, war" />
@@ -18,19 +13,21 @@
     </target>
 
     <property name="javac.compilerargs" value="" />
-    <property name="javac.version" value="1.7" />
+    <!-- I2P requires Java 17 since 2.11.0 -->
+    <property name="javac.release" value="17" />
 
     <target name="compile">
         <!-- ../build.xml downloads Orchid and sets orchid.jar -->
         <fail unless="orchid.jar" message="Build from the top directory, or set orchid.jar to the Orchid jar" />
         <mkdir dir="./build" />
         <mkdir dir="./build/obj" />
-        <javac 
-            srcdir="./java" 
-            debug="true" deprecation="on" source="${javac.version}" target="${javac.version}" 
-            destdir="./build/obj" 
+        <javac
+            srcdir="./java"
+            debug="true" deprecation="on" release="${javac.release}"
+            destdir="./build/obj"
             includeAntRuntime="false"
-            classpath="${i2plib}/i2p.jar:${jettylib}/javax.servlet.jar:${orchid.jar}" >
+            encoding="UTF-8"
+            classpath="${i2plib}/i2p.jar:${servlet.jar}:${orchid.jar}" >
             <compilerarg line="${javac.compilerargs}" />
         </javac>
     </target>
@@ -38,59 +35,19 @@
     <target name="jar" depends="builddep, compile">
         <jar destfile="build/orchid.jar" basedir="./build/obj" includes="**/*.class" excludes="**/web/* **/messages_*.class" >
         </jar>
-    </target>    
-
-    <target name="precompilejsp" depends="compile" >
-        <mkdir dir="build" />
-        <mkdir dir="build/war/WEB-INF/classes" />
-        <path id="jspcp">
-            <path refid="cp" />
-            <pathelement location="build/obj" />
-        </path>
-        <java classname="org.apache.jasper.JspC" fork="true" classpathref="jspcp" failonerror="true">
-            <arg value="-d" />
-            <arg value="build/jspjava" />
-            <arg value="-v" />
-            <arg value="-p" />
-            <arg value="net.i2p.orchid" />
-            <arg value="-webinc" />
-            <arg value="build/web-fragment.xml" />
-            <arg value="-webapp" />
-            <arg value="jsp/" />
-        </java>
-
-<!--
-        <javac
-            debug="true"
-            deprecation="on"
-            source="1.5" target="1.5" 
-            destdir="build/war/WEB-INF/classes"
-            srcdir="./build/jspjava"
-            includes="**/*.java"
-            includeAntRuntime="false"
-            classpathref="jspcp"
-            failonerror="true" />
--->
-
-        <copy file="jsp/WEB-INF/web.xml" tofile="build/web.xml" />
-        <loadfile property="jspc.web.fragment" srcfile="build/web-fragment.xml" />
-        <replace file="build/web.xml">
-            <replacefilter token="&lt;!-- precompiled servlets --&gt;" value="${jspc.web.fragment}" />
-        </replace>
-
     </target>
 
-    <target name="war" depends="precompilejsp"> 
+    <target name="war" depends="compile">
         <!-- add css and resources -->
         <copy todir="build/war/resources" overwrite="true" >
             <fileset dir="../resources" />
         </copy>
-        <war destfile="build/orchid.war.jar" webxml="build/web.xml">
+        <war destfile="build/orchid.war.jar" webxml="jsp/WEB-INF/web.xml">
             <classes dir="./build/obj" includes="**/web/*" />
             <fileset dir="./build/war" />
         </war>
     </target>
-    
+
     <target name="clean">
         <delete dir="./build" />
     </target>
