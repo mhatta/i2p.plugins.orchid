@@ -1,11 +1,46 @@
 <?xml version="1.0" encoding="ISO-8859-1"?>
 <project basedir="." default="all" name="orchid">
     <property file="override.properties"/>
-   
+
+    <!-- Orchid, from its GitHub release; checked against SHA256SUMS of the release -->
+    <property name="orchid.version" value="3.2.0" />
+    <property name="orchid.sha256" value="0e4d86b56f4ecffe779861b4150ad90fb105373c73024c8d9d9c8a7e96441eb0" />
+    <property name="orchid.url" value="https://github.com/mhatta/Orchid/releases/download/v${orchid.version}/Orchid-${orchid.version}.jar" />
+    <property name="orchid.jar" location="lib/Orchid-${orchid.version}.jar" />
+
+    <!-- Tor's geoip database (Debian/Ubuntu: tor-geoipdb) -->
+    <property name="geoip.file" location="/usr/share/tor/geoip" />
+
     <target name="all" depends="clean,plugin" />
 
-    <target name="war" >
+    <target name="orchid-lib">
+        <mkdir dir="lib" />
+        <get src="${orchid.url}" dest="${orchid.jar}" skipexisting="true" />
+        <condition property="orchid.jar.ok">
+            <checksum file="${orchid.jar}" algorithm="SHA-256" property="${orchid.sha256}" />
+        </condition>
+        <fail unless="orchid.jar.ok"
+              message="${orchid.jar} does not have the SHA-256 checksum ${orchid.sha256}" />
+    </target>
+
+    <target name="war" depends="orchid-lib">
         <ant dir="src" target="build" />
+    </target>
+
+    <target name="geoip">
+        <available file="${geoip.file}" property="geoip.present" />
+        <antcall target="geoip-copy" />
+        <antcall target="geoip-missing" />
+    </target>
+
+    <target name="geoip-copy" if="geoip.present">
+        <mkdir dir="plugin/geoip" />
+        <gzip src="${geoip.file}" destfile="plugin/geoip/geoip.gz" />
+        <copy file="geoip/LICENSE-geoip.txt" todir="plugin/licenses/" overwrite="true" />
+    </target>
+
+    <target name="geoip-missing" unless="geoip.present">
+        <echo message="WARNING: ${geoip.file} not found; building without a geoip database" />
     </target>
 
     <target name="plugin" depends="war"> 
@@ -13,12 +48,15 @@
         <buildnumber file="scripts/build.number" />
         <property name="release.number" value="1.2.2-0.6" />
 
-        <!-- add the GeoIP.dat file & README.txt -->
-        <copy file="geoip/GeoIP.dat" todir="plugin/geoip/" overwrite="true" />
-        <copy file="geoip/README.txt" todir="plugin/geoip/" overwrite="true" />
+        <!-- Orchid itself, and its license -->
+        <copy file="${orchid.jar}" tofile="plugin/lib/orchid-lib.jar" overwrite="true" />
+        <unzip src="${orchid.jar}" dest="build/orchid-license">
+            <patternset includes="META-INF/LICENSE" />
+        </unzip>
+        <copy file="build/orchid-license/META-INF/LICENSE" tofile="plugin/licenses/LICENSE-Orchid.txt" overwrite="true" />
 
-        <!-- add info about maxmind license -->
-        <copy file="geoip/license.txt" tofile="plugin/licenses/LICENSE-GeoIP.txt" overwrite="true" />
+        <!-- Tor's geoip database, if there is one -->
+        <antcall target="geoip" />
 
         <!-- make the update xpi2p -->
         <copy file="LICENSE.txt" todir="plugin/" overwrite="true" />
@@ -78,6 +116,10 @@
         <delete file="plugin/orchid.config" />
         <delete file="plugin/plugin.config" />
         <delete file="plugin/lib/orchid.jar.pack" />
+        <delete file="plugin/lib/orchid-lib.jar" />
+        <delete dir="plugin/geoip" />
+        <delete dir="plugin/licenses" />
+        <delete dir="build" />
         <!-- following two removed in 0.5 -->
         <delete file="plugin/lib/xmlrpc-common.jar.pack" />
         <delete file="plugin/lib/xmlrpc-client.jar.pack" />

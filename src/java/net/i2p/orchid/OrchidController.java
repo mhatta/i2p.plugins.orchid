@@ -8,33 +8,22 @@ package net.i2p.orchid;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.net.Socket;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Properties;
-import java.util.concurrent.TimeUnit;
 
+import com.subgraph.orchid.CircuitInfo;
+import com.subgraph.orchid.GuardInfo;
 import com.subgraph.orchid.TorClient;
 import com.subgraph.orchid.TorConfig;
-// import static com.subgraph.orchid.TorConfig.ConfigVarType.*;
-import com.subgraph.orchid.TorConfig.AutoBoolValue;
 import com.subgraph.orchid.TorInitializationListener;
-import com.subgraph.orchid.config.TorConfigBridgeLine;
-import com.subgraph.orchid.config.TorConfigInterval;
-import com.subgraph.orchid.config.TorConfigParser;
-import com.subgraph.orchid.dashboard.Dashboard;
-import com.subgraph.orchid.geoip.CountryCodeService;
+import com.subgraph.orchid.config.TorConfigProperties;
 
 import net.i2p.I2PAppContext;
 import net.i2p.app.*;
 import static net.i2p.app.ClientAppState.*;
-import net.i2p.data.Base32;
 import net.i2p.data.DataHelper;
-import net.i2p.util.FileUtil;
-import net.i2p.util.I2PAppThread;
 import net.i2p.util.Log;
 
 /**
@@ -61,6 +50,8 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     private static final String DEFAULT_CONFIG_DIR = ".orchid";
     private static final String REGISTERED_NAME = Outproxy.NAME;
     private static final String CONFIG_FILE = "orchid.config";
+    /** Tor's geoip database, relative to the plugin directory */
+    private static final String GEOIP_FILE = "geoip/geoip.gz";
 
     /**
      *  Instantiation only. Caller must call startup().
@@ -113,14 +104,25 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         try {
             _logger = new OrchidLogHandler(_context);
             _client = new TorClient();
-            _client.getConfig().setDataDirectory(_configDir);
-            loadConfig(_client.getConfig());
+            TorConfig tc = _client.getConfig();
+            tc.setDataDirectory(_configDir);
+            File geoip = new File(_configFile.getParentFile(), GEOIP_FILE);
+            if (geoip.exists())
+                tc.setGeoipFile(geoip);
+            // after the defaults above, so that orchid.config may override them
+            loadConfig(tc);
             _client.addInitializationListener(this);
-            CountryCodeService.getInstance();
             _client.start();
         } catch (RuntimeException t) {
-            // TorException extends RuntimeException,
-            // unlimited strength policy files not installed
+            // TorException extends RuntimeException
+            if (_client != null) {
+                _client.close();
+                _client = null;
+            }
+            if (_logger != null) {
+                _logger.close();
+                _logger = null;
+            }
             changeState(START_FAILED, t);
             throw t;
         }
@@ -198,7 +200,9 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         if (_mgr != null)
             _mgr.unregister(this);
         if (_client != null) {
-            _client.stop();
+            // stops Orchid and waits a few seconds for its threads,
+            // so that their last messages still go to the router log
+            _client.close();
             _client = null;
         }
         if (_logger != null) {
@@ -219,8 +223,16 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             throw new IOException("Cannot connect in state " + state);
         if (_log.shouldLog(Log.INFO))
             _log.info("Connecting to " + host + ':' + port);
+        TorClient client;
+        synchronized (this) {
+            client = _client;
+        }
+        if (client == null)
+            throw new IOException("Orchid is not running");
         try {
-            return new TorStreamSocket(_client, host, port);
+            // The host name goes to the exit unresolved;
+            // the socket honors setSoTimeout()
+            return client.getSocketFactory().createSocket(host, port);
         } catch (IOException ioe) {
             throw ioe;
         } catch (Exception e) {
@@ -243,7 +255,14 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         // ...
     }
 
+    /**
+     *  Set tc from orchid.config, if there is one.
+     *  Option names and values are those of TorConfigProperties
+     *  (Tor's names, case insensitive; values as in a torrc).
+     */
     public synchronized void loadConfig(TorConfig tc) {
+        if (!_configFile.exists())
+            return;
         Properties p = new Properties();
         try {
             DataHelper.loadProps(p, _configFile);
@@ -254,88 +273,43 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         }
         if (_log.shouldLog(Log.INFO))
             _log.info("Loading " + p.size() + " Orchid configuration options");
-        TorConfigParser tcp = new TorConfigParser();
-        for (Map.Entry e : p.entrySet()) {
-            String k = (String) e.getKey();
-            String v = (String) e.getValue();
-            if (k.equals("bridges")) {
-                // unimplemented in parser, will throw IAE
-                List<TorConfigBridgeLine> list = (List<TorConfigBridgeLine>) tcp.parseValue(v, "BRIDGE_LINE");
-                for (TorConfigBridgeLine tcbl : list) {
-                    tc.addBridge(tcbl.getAddress(), tcbl.getPort(), tcbl.getFingerprint());
-                }
-            } else if (k.equals("circuitBuildTimeout")) {
-                TorConfigInterval tci = (TorConfigInterval) tcp.parseValue(v, "INTERVAL");
-                tc.setCircuitBuildTimeout(tci.getMilliseconds(), TimeUnit.MILLISECONDS);
-            } else if (k.equals("circuitIdleTimeout")) {
-                TorConfigInterval tci = (TorConfigInterval) tcp.parseValue(v, "INTERVAL");
-                tc.setCircuitIdleTimeout(tci.getMilliseconds(), TimeUnit.MILLISECONDS);
-            } else if (k.equals("circuitStreamTimeout")) {
-                TorConfigInterval tci = (TorConfigInterval) tcp.parseValue(v, "INTERVAL");
-                tc.setCircuitStreamTimeout(tci.getMilliseconds(), TimeUnit.MILLISECONDS);
-            } else if (k.equals("clientRejectInternalAddress")) {
-                tc.setClientRejectInternalAddress((Boolean) tcp.parseValue(v, "BOOLEAN"));
-            } else if (k.equals("enforceDistinctSubnets")) {
-                tc.setEnforceDistinctSubnets((Boolean) tcp.parseValue(v, "INTEGER"));
-            } else if (k.equals("numEntryGuards")) {
-                tc.setNumEntryGuards((Integer) tcp.parseValue(v, "INTEGER"));
-            } else if (k.equals("entryNodes")) {
-                tc.setEntryNodes((List<String>) tcp.parseValue(v, "STRINGLIST"));
-            } else if (k.equals("excludeExitNodes")) {
-                tc.setExcludeExitNodes((List<String>) tcp.parseValue(v, "STRINGLIST"));
-            } else if (k.equals("excludeNodes")) {
-                tc.setExcludeNodes((List<String>) tcp.parseValue(v, "STRINGLIST"));
-            } else if (k.equals("exitNodes")) {
-                tc.setExitNodes((List<String>) tcp.parseValue(v, "STRINGLIST"));
-            } else if (k.equals("fascistFirewall")) {
-                tc.setFascistFirewall((Boolean) tcp.parseValue(v, "INTEGER"));
-            } else if (k.equals("firewallPorts")) {
-                tc.setFirewallPorts((List<Integer>) tcp.parseValue(v, "PORTLIST"));
-            } else if (k.equals("handshakeV2Enabled")) {
-                tc.setHandshakeV2Enabled((Boolean) tcp.parseValue(v, "BOOLEAN"));
-            } else if (k.equals("handshakeV3Enabled")) {
-                tc.setHandshakeV3Enabled((Boolean) tcp.parseValue(v, "BOOLEAN"));
-            } else if (k.equals("longLivedPorts")) {
-                tc.setLongLivedPorts((List<Integer>) tcp.parseValue(v, "PORTLIST"));
-            } else if (k.equals("maxCircuitDirtiness")) {
-                TorConfigInterval tci = (TorConfigInterval) tcp.parseValue(v, "INTERVAL");
-                tc.setMaxCircuitDirtiness(tci.getMilliseconds(), TimeUnit.MILLISECONDS);
-            } else if (k.equals("maxClientCircuitsPending")) {
-                tc.setMaxClientCircuitsPending((Integer) tcp.parseValue(v, "INTEGER"));
-            } else if (k.equals("newCircuitPeriod")) {
-                TorConfigInterval tci = (TorConfigInterval) tcp.parseValue(v, "INTERVAL");
-                tc.setNewCircuitPeriod(tci.getMilliseconds(), TimeUnit.MILLISECONDS);
-            } else if (k.equals("safeLogging")) {
-                tc.setSafeLogging((Boolean) tcp.parseValue(v, "BOOLEAN"));
-            } else if (k.equals("safeSocks")) {
-                tc.setSafeSocks((Boolean) tcp.parseValue(v, "BOOLEAN"));
-            } else if (k.equals("strictNodes")) {
-                tc.setStrictNodes((Boolean) tcp.parseValue(v, "BOOLEAN"));
-            } else if (k.equals("useBridges")) {
-                tc.setUseBridges((Boolean) tcp.parseValue(v, "BOOLEAN"));
-            } else if (k.equals("useMicrodescriptors")) {
-                tc.setUseMicrodescriptors((AutoBoolValue) tcp.parseValue(v, "AUTOBOOL"));
-            } else if (k.equals("useNTorHandshake")) {
-                tc.setUseNTorHandshake((AutoBoolValue) tcp.parseValue(v, "AUTOBOOL"));
-            } else if (k.equals("warnUnsafeSocks")) {
-                tc.setWarnUnsafeSocks((Boolean) tcp.parseValue(v, "BOOLEAN"));
-            } else {
-                if (_log.shouldLog(Log.WARN))
-                    _log.warn("Invalid Orchid config entry: " + k + " = " + v);
-            }
+        // unknown, obsolete and bad options are skipped and reported here;
+        // bridge lines and passwords are not repeated in the messages
+        List<String> problems = TorConfigProperties.apply(tc, p);
+        for (String problem : problems) {
+            if (_log.shouldLog(Log.WARN))
+                _log.warn("Orchid configuration: " + problem);
         }
     }
 
-    public synchronized void renderStatusHTML(PrintWriter out) throws IOException {
-        if (_client == null)
+    /**
+     *  Circuits, entry guards and traffic, as preformatted text.
+     *  A stopgap until the status page is rewritten for the new Orchid API.
+     */
+    public void renderStatusHTML(PrintWriter out) throws IOException {
+        TorClient client;
+        synchronized (this) {
+            client = _client;
+        }
+        if (client == null)
             return;
-        // can't get to TorConfig's Dashboard from here so make a new one
-        StringWriter sw = new StringWriter(1024);
-        PrintWriter pw = new PrintWriter(sw);
-        (new Dashboard()).renderComponent(pw, 0xff, _client.getCircuitManager());
-        pw.close();
-        out.write(sw.toString());
-   }
+        StringBuilder buf = new StringBuilder(4096);
+        buf.append("<table id=\"circuitmon\" width=\"100%\">\n<tr><th align=\"left\">Circuit Monitor</th></tr>\n<tr><td><pre>");
+        buf.append("Bootstrap: ").append(client.getBootstrapPercent()).append("%\n\n");
+        List<CircuitInfo> circuits = client.getCircuits();
+        buf.append("Circuits (").append(circuits.size()).append("):\n");
+        for (CircuitInfo ci : circuits) {
+            buf.append("  ").append(DataHelper.escapeHTML(ci.toString())).append('\n');
+        }
+        List<GuardInfo> guards = client.getEntryGuards();
+        buf.append("\nEntry guards (").append(guards.size()).append("):\n");
+        for (GuardInfo gi : guards) {
+            buf.append("  ").append(DataHelper.escapeHTML(gi.toString())).append('\n');
+        }
+        buf.append("\nTraffic: ").append(DataHelper.escapeHTML(client.getTrafficInfo().toString())).append('\n');
+        buf.append("</pre></td></tr>\n");
+        out.write(buf.toString());
+    }
 
 }
     

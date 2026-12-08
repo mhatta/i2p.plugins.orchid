@@ -1,8 +1,15 @@
-Conversion from new MaxMind format to v.1 GeoIP.dat format courtesy of:
-https://github.com/sherpya/geolite2legacy
+The plugin ships Tor's geoip database (IPv4 address ranges to country
+codes) as geoip/geoip.gz.  Orchid uses it for the {cc} entries of
+EntryNodes, ExitNodes, ExcludeNodes and ExcludeExitNodes, and for the
+country codes of relays.
 
-Usage:
+The build takes it from the file named by the property geoip.file,
+by default /usr/share/tor/geoip (on Debian and Ubuntu: apt install
+tor-geoipdb), or from tools/update-geoip.sh of Orchid.  Without it the
+plugin is built without a database, and every relay has the country
+code "??".
 
-wget https://geolite.maxmind.com/download/geoip/database/GeoLite2-Country.tar.gz
-./geolite2legacy.py -i GeoLite2-Country-CSV.zip -f geoname2fips.csv -o GeoIP.dat
-
+Tor makes the file from the IPFire Location database
+(https://location.ipfire.org/), which is licensed under the Creative
+Commons Attribution-ShareAlike 4.0 International license (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/

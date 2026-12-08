@@ -1,0 +1,15 @@
+/lib/
+/build/
+/src/build/
+/plugin/lib/
+/plugin/geoip/
+/plugin/licenses/
+/plugin/console/webapps/
+/plugin/plugin.config
+/plugin/orchid.config
+/plugin/LICENSE.txt
+/plugin/README.txt
+/plugin/CHANGES.txt
+/scripts/build.number
+*.su3
+*.xpi2p

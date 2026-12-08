@@ -1,0 +1,6 @@
+geoip/geoip.gz is Tor's geoip database, which Tor makes from the IPFire
+Location database (https://location.ipfire.org/).
+
+The IPFire Location database is licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International license (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
