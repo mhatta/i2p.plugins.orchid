@@ -8,6 +8,7 @@ package net.i2p.orchid;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.net.ConnectException;
 import java.net.Socket;
 import java.util.Collections;
 import java.util.List;
@@ -56,6 +57,10 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     private static final String CONFIG_FILE = "orchid.config";
     /** Tor's geoip database, relative to the plugin directory */
     private static final String GEOIP_FILE = "geoip/geoip.gz";
+    /** isolation keys of destination hosts, for IsolateDestAddr */
+    private static final String DEST_KEY_PREFIX = "i2p-outproxy:";
+    /** start of Orchid's message when all its isolation groups are busy */
+    private static final String TOO_MANY_GROUPS = "Too many isolated streams";
 
     /**
      *  Instantiation only. Caller must call startup().
@@ -211,34 +216,80 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             _log.info("Orchid plugin stopped");
     }
 
+    /**
+     *  Outproxy interface: open a connection through Tor.
+     *
+     *  The host name goes to the exit unresolved, so that it is never
+     *  looked up locally.  I2P names (.i2p) are refused: they mean
+     *  nothing on the clearnet and would only tell the exit what was
+     *  asked for.  Internal addresses (localhost, private and link-local
+     *  addresses, in any form) are refused by Orchid, with
+     *  ClientRejectInternalAddresses (on by default).  Onion services
+     *  (v3 .onion names) are reached as other hosts.
+     *
+     *  With IsolateDestAddr (on by default in the plugin), each
+     *  destination host gets circuits of its own, as I2PTunnel sends no
+     *  credentials that could isolate its clients from each other.
+     *  The returned socket honors setSoTimeout().
+     */
     public Socket connect(String host, int port) throws IOException {
-        if (host.equals("127.0.0.1") || host.equals("localhost") ||
-            host.toLowerCase(Locale.US).endsWith(".i2p"))
-            throw new IOException("unsupported host: " + host);
+        String name = normalizeHost(host);
+        if (name.isEmpty())
+            throw new IOException("no host");
+        if (port <= 0 || port > 65535)
+            throw new IOException("bad port: " + port);
+        String lc = name.toLowerCase(Locale.US);
+        if (lc.equals("i2p") || lc.endsWith(".i2p"))
+            throw new IOException("I2P host names are not sent to Tor");
         ClientAppState state = _state;
         if (state != RUNNING)
             throw new IOException("Cannot connect in state " + state);
-        if (_log.shouldLog(Log.INFO))
-            _log.info("Connecting to " + host + ':' + port);
         TorClient client;
         synchronized (this) {
             client = _client;
         }
         if (client == null)
             throw new IOException("Orchid is not running");
+        TorConfig tc = client.getConfig();
+        if (_log.shouldLog(Log.DEBUG)) {
+            // the router log is no more private than Orchid's
+            _log.debug("Connecting to " + (tc.getSafeLogging() ? "[scrubbed]" : name + ':' + port));
+        }
+        String key = tc.getIsolateDestAddr() ? DEST_KEY_PREFIX + lc : null;
         try {
-            // The host name goes to the exit unresolved;
-            // the socket honors setSoTimeout()
-            return client.getSocketFactory().createSocket(host, port);
+            return client.getSocketFactory(key).createSocket(name, port);
+        } catch (ConnectException ce) {
+            String msg = ce.getMessage();
+            if (key == null || msg == null || !msg.startsWith(TOO_MANY_GROUPS))
+                throw ce;
+            // All of Orchid's isolation groups carry streams (a page that
+            // loads from many hosts at once): use the shared circuits
+            // rather than fail.
+            if (_log.shouldLog(Log.INFO))
+                _log.info("Too many hosts at once to isolate each; connecting without isolation");
+            return client.getSocketFactory(null).createSocket(name, port);
         } catch (IOException ioe) {
             throw ioe;
-        } catch (Exception e) {
-            IOException ioe = new IOException("connect error");
-            ioe.initCause(e);
+        } catch (RuntimeException e) {
+            IOException ioe = new IOException("connect error", e);
             if (_log.shouldLog(Log.DEBUG))
-                _log.debug("Error connecting to " + host + ':' + port + "\n* Reason:" + ioe.getMessage());
+                _log.debug("Error connecting", e);
             throw ioe;
         }
+    }
+
+    /**
+     *  The host as I2PTunnel gives it, without surrounding spaces and
+     *  without one final dot: "example.com." and "example.com" are the
+     *  same host, for the .i2p check and for isolation.
+     */
+    static String normalizeHost(String host) {
+        if (host == null)
+            return "";
+        String rv = host.trim();
+        if (rv.endsWith(".") && rv.length() > 1)
+            rv = rv.substring(0, rv.length() - 1);
+        return rv;
     }
 
     /**
@@ -273,6 +324,9 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
      */
     private void configure(TorConfig tc, boolean log) {
         tc.setDataDirectory(_configDir);
+        // I2PTunnel cannot isolate its clients by credentials, as Tor
+        // Browser does; isolate by destination host instead
+        tc.setIsolateDestAddr(true);
         File geoip = new File(_configFile.getParentFile(), GEOIP_FILE);
         if (geoip.exists())
             tc.setGeoipFile(geoip);

@@ -252,6 +252,8 @@ public class OrchidServlet extends BasicServlet {
                     buf.append(" <span class=\"nowrap\"><i>(").append(d.isEmpty() ? "none" : DataHelper.escapeHTML(d)).append(")</i></span>");
             }
             buf.append("</td><td>").append(DataHelper.escapeHTML(o.getDescription()));
+            if (o.getName().equals("IsolateDestAddr"))
+                buf.append(" The plugin turns it on: each host reached through the outproxy gets circuits of its own.");
             if (o.getName().equals("Bridge"))
                 buf.append(" See <a href=\"https://bridges.torproject.org\" target=\"_blank\">bridges.torproject.org</a>.");
             buf.append("</td></tr>\n");
