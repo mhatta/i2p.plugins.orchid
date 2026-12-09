@@ -145,7 +145,7 @@ public class OrchidServlet extends BasicServlet {
         resp.setContentType("text/html; charset=UTF-8");
         
         PrintWriter out = resp.getWriter();
-        out.write(DOCTYPE + "<html>\n<head>\n<title>");
+        out.write(DOCTYPE + "<html>\n<head>\n<meta charset=\"utf-8\">\n<title>");
         out.write(_t("Orchid Tor Client"));
         out.write("</title>\n");
         out.write("<meta http-equiv=\"Content-Security-Policy\" content=\"script-src \'self\' \'unsafe-inline\';\">\n");
@@ -190,9 +190,8 @@ public class OrchidServlet extends BasicServlet {
             out.write("<!-- Circuit Status -->\n<tr><th id=\"circuitstatus\" align=\"left\">Circuit Status&nbsp;" +
                       "<span id=\"refresh\" style=\"float: right;\"><a href=\".\">Refresh</a></span></th></tr>\n");
             out.write("<tr><td>\n<hr>\n");
-            // yes, really in HTML now!
             c.renderStatusHTML(out);
-            out.write("</table>\n</td></tr>\n<!-- end Circuit Status -->\n");
+            out.write("</td></tr>\n<!-- end Circuit Status -->\n");
             TorConfig tc = c.getConfig();
             out.write("<tr id=\"configsection\"><td>\n<hr>\n<div id=\"configtitle\"><b>Configuration Parameters</b>&nbsp;\n" +
                           "<a class=\"script\" id=\"expand\" href=\"#\" onclick=\"clean();expand();\"><img alt=\"Expand\" src=\"/orchid/resources/images/expand.png\" title=\"Expand\"></a>\n" +

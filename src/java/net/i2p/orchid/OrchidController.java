@@ -15,8 +15,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 
-import com.subgraph.orchid.CircuitInfo;
-import com.subgraph.orchid.GuardInfo;
 import com.subgraph.orchid.TorClient;
 import com.subgraph.orchid.TorConfig;
 import com.subgraph.orchid.TorInitializationListener;
@@ -368,36 +366,17 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     }
 
     /**
-     *  Circuits, entry guards and traffic, as preformatted text.
-     *  A stopgap until the status page is rewritten for the new Orchid API.
+     *  Bootstrap, traffic, circuits and entry guards, as complete HTML tables.
      */
     public void renderStatusHTML(PrintWriter out) throws IOException {
         TorClient client;
         synchronized (this) {
             client = _client;
         }
-        StringBuilder buf = new StringBuilder(4096);
-        // the caller closes the table
-        buf.append("<table id=\"circuitmon\" width=\"100%\">\n<tr><th align=\"left\">Circuit Monitor</th></tr>\n<tr><td><pre>");
-        if (client == null) {
-            buf.append("Orchid is not running.\n</pre></td></tr>\n");
-            out.write(buf.toString());
-            return;
-        }
-        buf.append("Bootstrap: ").append(client.getBootstrapPercent()).append("%\n\n");
-        List<CircuitInfo> circuits = client.getCircuits();
-        buf.append("Circuits (").append(circuits.size()).append("):\n");
-        for (CircuitInfo ci : circuits) {
-            buf.append("  ").append(DataHelper.escapeHTML(ci.toString())).append('\n');
-        }
-        List<GuardInfo> guards = client.getEntryGuards();
-        buf.append("\nEntry guards (").append(guards.size()).append("):\n");
-        for (GuardInfo gi : guards) {
-            buf.append("  ").append(DataHelper.escapeHTML(gi.toString())).append('\n');
-        }
-        buf.append("\nTraffic: ").append(DataHelper.escapeHTML(client.getTrafficInfo().toString())).append('\n');
-        buf.append("</pre></td></tr>\n");
-        out.write(buf.toString());
+        if (client == null)
+            StatusRenderer.renderStopped(out);
+        else
+            new StatusRenderer(client).render(out);
     }
 
 }

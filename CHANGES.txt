@@ -19,7 +19,11 @@
  - Fix an exception on the console page before the plugin has started
  - Build against an I2P installation (i2p.install) or an i2p.i2p tree;
    "ant prepare" builds without signing
- - Circuit status shown as plain text for now
+ - Status page rewritten for Orchid 3.2: bootstrap and traffic; circuits
+   with their purpose, state, isolation and relays (flag, nickname
+   linked to Relay Search, version, bandwidth and flags on hover); the
+   streams of each circuit with their destination, traffic and age; the
+   entry guards with their role, reachability and sampling date
 
 * 2019-08-21 1.2.2-0.6
  - Overhaul front-end to use full html output and a default light theme
