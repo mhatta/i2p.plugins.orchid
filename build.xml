@@ -8,9 +8,22 @@
     <property name="orchid.url" value="https://github.com/mhatta/Orchid/releases/download/v${orchid.version}/Orchid-${orchid.version}.jar" />
     <property name="orchid.jar" location="lib/Orchid-${orchid.version}.jar" />
 
-    <!-- I2P, built from source (i2p.i2p); see src/build.xml -->
+    <!--
+      I2P to build against: an installation, with -Di2p.install=/path/to/i2p
+      (its lib/ holds i2p.jar and javax.servlet.jar), or else an i2p.i2p
+      source tree, with -Di2pbase=/path/to/i2p.i2p (default ../i2p.i2p),
+      built at least as far as build/i2p.jar and apps/jetty/jettylib/.
+    -->
+    <condition property="i2plib" value="${i2p.install}/lib">
+        <isset property="i2p.install" />
+    </condition>
+    <condition property="servlet.jar" value="${i2p.install}/lib/javax.servlet.jar">
+        <isset property="i2p.install" />
+    </condition>
     <property name="i2pbase" location="../i2p.i2p" />
     <property name="i2plib" location="${i2pbase}/build" />
+    <property name="jettylib" location="${i2pbase}/apps/jetty/jettylib" />
+    <property name="servlet.jar" location="${jettylib}/javax.servlet.jar" />
 
     <!-- Tor's geoip database (Debian/Ubuntu: tor-geoipdb) -->
     <property name="geoip.file" location="/usr/share/tor/geoip" />
@@ -27,7 +40,16 @@
               message="${orchid.jar} does not have the SHA-256 checksum ${orchid.sha256}" />
     </target>
 
-    <target name="war" depends="orchid-lib">
+    <target name="check-i2p">
+        <available file="${i2plib}/i2p.jar" property="i2p.jar.present" />
+        <available file="${servlet.jar}" property="servlet.jar.present" />
+        <fail unless="i2p.jar.present"
+              message="${i2plib}/i2p.jar not found: set i2p.install to an I2P installation, or i2pbase to a built i2p.i2p" />
+        <fail unless="servlet.jar.present"
+              message="${servlet.jar} not found: set i2p.install to an I2P installation, or i2pbase to a built i2p.i2p, or servlet.jar" />
+    </target>
+
+    <target name="war" depends="check-i2p, orchid-lib">
         <ant dir="src" target="build" />
     </target>
 
@@ -47,7 +69,8 @@
         <echo message="WARNING: ${geoip.file} not found; building without a geoip database" />
     </target>
 
-    <target name="plugin" depends="war">
+    <!-- the plugin directory, for a new install, without signing it -->
+    <target name="prepare" depends="war">
         <!-- get version number -->
         <buildnumber file="scripts/build.number" />
         <!-- the version of Orchid, and the revision of the plugin for it -->
@@ -67,10 +90,18 @@
         <copy file="src/build/orchid.jar" todir="plugin/lib/" overwrite="true" />
         <copy file="src/build/orchid.war.jar" tofile="plugin/console/webapps/orchid.war" overwrite="true" />
 
-        <!-- make the update su3, which keeps the installed orchid.config -->
         <copy file="LICENSE.txt" todir="plugin/" overwrite="true" />
         <copy file="README.txt" todir="plugin/" overwrite="true" />
         <copy file="CHANGES.txt" todir="plugin/" overwrite="true" />
+        <copy file="scripts/orchid.config" todir="plugin/" overwrite="true" />
+        <copy file="scripts/plugin.config" todir="plugin/" overwrite="true" />
+        <echo file="plugin/plugin.config" append="true">version=${release.number}-b${build.number}
+</echo>
+    </target>
+
+    <!-- orchid.su3 for new installs and orchid-update.su3 for updates, signed -->
+    <target name="plugin" depends="prepare">
+        <!-- make the update su3, which keeps the installed orchid.config -->
         <delete file="plugin/orchid.config" />
         <copy file="scripts/plugin.config" todir="plugin/" overwrite="true" />
         <echo file="plugin/plugin.config" append="true">update-only=true

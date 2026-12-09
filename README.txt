@@ -34,9 +34,14 @@ keep a copy if you changed it.  The option names changed with Orchid
 Building
 --------
 
-You need Ant, Java 17 or later, zip, and an i2p.i2p source tree built
-far enough for build/i2p.jar and apps/jetty/jettylib/javax.servlet.jar,
-by default in ../i2p.i2p (set i2pbase otherwise).
+You need Ant, Java 17 or later, zip, and the jars of I2P 2.11.0 or later:
+i2p.jar and javax.servlet.jar.  Take them from an I2P installation,
+
+  ant -Di2p.install=/path/to/i2p
+
+whose lib/ holds both, or from an i2p.i2p source tree, by default
+../i2p.i2p, built far enough for build/i2p.jar and
+apps/jetty/jettylib/javax.servlet.jar:
 
   ant -Di2pbase=/path/to/i2p.i2p
 
@@ -45,7 +50,8 @@ SHA-256 checksum.  It also takes Tor's geoip database from
 /usr/share/tor/geoip (apt install tor-geoipdb), or the file named by
 geoip.file; see geoip/README.txt.
 
-It makes orchid.su3 for new installs and orchid-update.su3 for updates.
-Both are signed with the su3 key of the signer in scripts/plugin.config,
-kept in ~/.i2p-plugin-keys (or $PLUGIN_KEY_DIR); scripts/makeplugin.sh
-says how to make one if there is none.
+"ant prepare" stops at the plugin directory, plugin/, without signing.
+"ant" (or "ant plugin") also makes orchid.su3 for new installs and
+orchid-update.su3 for updates, signed with the su3 key of the signer in
+scripts/plugin.config, kept in ~/.i2p-plugin-keys (or $PLUGIN_KEY_DIR);
+scripts/makeplugin.sh says how to make one if there is none.

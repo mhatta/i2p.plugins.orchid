@@ -10,6 +10,15 @@
  - Outproxy sockets honor socket timeouts
  - Requires I2P 2.11.0 and Java 17
  - su3 only; no more pack200 or xpi2p
+ - Outproxy streams to different hosts use different circuits
+   (IsolateDestAddr, on by default); .i2p names are never sent to Tor;
+   internal addresses are refused by Orchid; destinations are no longer
+   logged at INFO
+ - Console: Orchid's options with their descriptions and defaults,
+   bridge lines hidden, skipped options listed, shown also while stopped
+ - Fix an exception on the console page before the plugin has started
+ - Build against an I2P installation (i2p.install) or an i2p.i2p tree;
+   "ant prepare" builds without signing
  - Circuit status shown as plain text for now
 
 * 2019-08-21 1.2.2-0.6
