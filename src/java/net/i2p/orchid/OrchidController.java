@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
@@ -18,6 +19,7 @@ import com.subgraph.orchid.GuardInfo;
 import com.subgraph.orchid.TorClient;
 import com.subgraph.orchid.TorConfig;
 import com.subgraph.orchid.TorInitializationListener;
+import com.subgraph.orchid.config.TorConfigImpl;
 import com.subgraph.orchid.config.TorConfigProperties;
 
 import net.i2p.I2PAppContext;
@@ -46,6 +48,8 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     private final File _configFile;
     private TorClient _client;
     private OrchidLogHandler _logger;
+    /** what loadConfig() skipped in orchid.config, for the console */
+    private volatile List<String> _configProblems = Collections.emptyList();
 
     private static final String DEFAULT_CONFIG_DIR = ".orchid";
     private static final String REGISTERED_NAME = Outproxy.NAME;
@@ -55,11 +59,11 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
 
     /**
      *  Instantiation only. Caller must call startup().
-     *  Config file problems will not throw exception until startup().
      *
      *  @param mgr may be null
-     *  @param args one arg, the config file, if not absolute will be relative to the context's config dir,
-     *              if empty or null, the default is i2ptunnel.config
+     *  @param args one arg, the plugin directory, which holds orchid.config,
+     *              geoip/ and Orchid's data directory data/;
+     *              if empty or null, ~/.orchid is the data directory
      */
     public OrchidController(I2PAppContext context, ClientAppManager mgr, String[] args) {
         _state = UNINITIALIZED;
@@ -100,17 +104,10 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         if (_log.shouldLog(Log.INFO))
             _log.info("Starting Orchid plugin...");
 
-        // TODO config dir
         try {
             _logger = new OrchidLogHandler(_context);
             _client = new TorClient();
-            TorConfig tc = _client.getConfig();
-            tc.setDataDirectory(_configDir);
-            File geoip = new File(_configFile.getParentFile(), GEOIP_FILE);
-            if (geoip.exists())
-                tc.setGeoipFile(geoip);
-            // after the defaults above, so that orchid.config may override them
-            loadConfig(tc);
+            configure(_client.getConfig(), true);
             _client.addInitializationListener(this);
             _client.start();
         } catch (RuntimeException t) {
@@ -244,15 +241,43 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         }
     }
 
+    /**
+     *  The configuration of the running Orchid, or else what it would be
+     *  with orchid.config as it is now.
+     */
     public synchronized TorConfig getConfig() {
         if (_client != null)
             return _client.getConfig();
-        // else load from file
-        return null;
+        TorConfig tc = new TorConfigImpl();
+        configure(tc, false);
+        return tc;
     }
 
-    public synchronized void saveConfig() {
-        // ...
+    /**
+     *  What was skipped in orchid.config when it was last read:
+     *  unknown, obsolete or bad options.
+     *  The messages hold no bridge lines or passwords.
+     */
+    public List<String> getConfigProblems() {
+        return _configProblems;
+    }
+
+    public File getConfigFile() {
+        return _configFile;
+    }
+
+    /**
+     *  The plugin's defaults, then orchid.config.
+     *
+     *  @param log whether to log what orchid.config holds and what was skipped
+     */
+    private void configure(TorConfig tc, boolean log) {
+        tc.setDataDirectory(_configDir);
+        File geoip = new File(_configFile.getParentFile(), GEOIP_FILE);
+        if (geoip.exists())
+            tc.setGeoipFile(geoip);
+        // after the defaults above, so that orchid.config may override them
+        loadConfig(tc, log);
     }
 
     /**
@@ -260,25 +285,31 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
      *  Option names and values are those of TorConfigProperties
      *  (Tor's names, case insensitive; values as in a torrc).
      */
-    public synchronized void loadConfig(TorConfig tc) {
-        if (!_configFile.exists())
+    private void loadConfig(TorConfig tc, boolean log) {
+        if (!_configFile.exists()) {
+            _configProblems = Collections.emptyList();
             return;
+        }
         Properties p = new Properties();
         try {
             DataHelper.loadProps(p, _configFile);
         } catch (IOException ioe) {
-            if (_log.shouldLog(Log.WARN))
+            _configProblems = Collections.singletonList("Cannot read " + _configFile + ": " + ioe.getMessage());
+            if (log && _log.shouldLog(Log.WARN))
                 _log.warn("Error loading Orchid config file \n* Reason: " + ioe.getMessage());
             return;
         }
-        if (_log.shouldLog(Log.INFO))
+        if (log && _log.shouldLog(Log.INFO))
             _log.info("Loading " + p.size() + " Orchid configuration options");
         // unknown, obsolete and bad options are skipped and reported here;
         // bridge lines and passwords are not repeated in the messages
         List<String> problems = TorConfigProperties.apply(tc, p);
-        for (String problem : problems) {
-            if (_log.shouldLog(Log.WARN))
-                _log.warn("Orchid configuration: " + problem);
+        _configProblems = Collections.unmodifiableList(problems);
+        if (log) {
+            for (String problem : problems) {
+                if (_log.shouldLog(Log.WARN))
+                    _log.warn("Orchid configuration: " + problem);
+            }
         }
     }
 
@@ -291,10 +322,14 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         synchronized (this) {
             client = _client;
         }
-        if (client == null)
-            return;
         StringBuilder buf = new StringBuilder(4096);
+        // the caller closes the table
         buf.append("<table id=\"circuitmon\" width=\"100%\">\n<tr><th align=\"left\">Circuit Monitor</th></tr>\n<tr><td><pre>");
+        if (client == null) {
+            buf.append("Orchid is not running.\n</pre></td></tr>\n");
+            out.write(buf.toString());
+            return;
+        }
         buf.append("Bootstrap: ").append(client.getBootstrapPercent()).append("%\n\n");
         List<CircuitInfo> circuits = client.getCircuits();
         buf.append("Circuits (").append(circuits.size()).append("):\n");
