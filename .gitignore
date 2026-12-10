@@ -8,8 +8,8 @@
 /plugin/plugin.config
 /plugin/orchid.config
 /plugin/LICENSE.txt
-/plugin/README.txt
-/plugin/CHANGES.txt
+/plugin/README.md
+/plugin/CHANGES.md
 /scripts/build.number
 *.su3
 *.xpi2p

@@ -91,8 +91,8 @@
         <copy file="src/build/orchid.war.jar" tofile="plugin/console/webapps/orchid.war" overwrite="true" />
 
         <copy file="LICENSE.txt" todir="plugin/" overwrite="true" />
-        <copy file="README.txt" todir="plugin/" overwrite="true" />
-        <copy file="CHANGES.txt" todir="plugin/" overwrite="true" />
+        <copy file="README.md" todir="plugin/" overwrite="true" />
+        <copy file="CHANGES.md" todir="plugin/" overwrite="true" />
         <copy file="scripts/orchid.config" todir="plugin/" overwrite="true" />
         <copy file="scripts/plugin.config" todir="plugin/" overwrite="true" />
         <echo file="plugin/plugin.config" append="true">version=${release.number}-b${build.number}
@@ -151,8 +151,8 @@ version=${release.number}-b${build.number}
         <delete dir="plugin/licenses" />
         <delete dir="build" />
         <delete file="plugin/LICENSE.txt" />
-        <delete file="plugin/README.txt" />
-        <delete file="plugin/CHANGES.txt" />
+        <delete file="plugin/README.md" />
+        <delete file="plugin/CHANGES.md" />
         <delete file="orchid.su3" />
         <delete file="orchid-update.su3" />
     </target>

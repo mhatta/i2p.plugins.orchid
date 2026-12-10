@@ -1,0 +1,225 @@
+# Orchid outproxy plugin for I2P
+
+[![Release](https://img.shields.io/github/v/release/mhatta/i2p.plugins.orchid?sort=semver)](https://github.com/mhatta/i2p.plugins.orchid/releases)
+[![Orchid](https://img.shields.io/badge/Orchid-3.3.0-7b5ea7)](https://github.com/mhatta/Orchid/releases/tag/v3.3.0)
+[![I2P](https://img.shields.io/badge/I2P-2.11.0%2B-2c4a7e)](https://i2p.net/)
+[![Java](https://img.shields.io/badge/Java-17%2B-e76f00)](https://openjdk.org/)
+[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE.txt)
+
+This I2P router plugin bundles [Orchid](https://github.com/mhatta/Orchid),
+a Tor client written in Java, and registers it with the router as an
+outproxy. The client tunnels of I2PTunnel (HTTP proxy, CONNECT proxy and
+SOCKS) can then reach the clearnet, and Tor onion services, through Tor,
+without a separate `tor` process and without I2P's own outproxies.
+
+The plugin was written by zzz in 2014 around a fork of Orchid 1.2.2.
+Since 3.2.0-1 it is maintained here and uses current Orchid releases
+unmodified.
+
+## Features
+
+- **Tor in the router:** a Tor client in pure Java, run by the router; no
+  `tor` binary, no SOCKS port to set up.
+- **Used by I2PTunnel:** HTTP, CONNECT, SOCKS4a and SOCKS5 client
+  tunnels send clearnet hosts to the plugin when "Use Outproxy Plugin"
+  is on (the default).
+- **Current Tor:** v3 onion services, ntor-v3, congestion control,
+  current directory authorities and protocols (see
+  [Orchid](https://github.com/mhatta/Orchid) for the details).
+- **One host, one circuit:** each destination host gets circuits of its
+  own (`IsolateDestAddr`, on by default), since I2PTunnel cannot isolate
+  its clients by credentials as Tor Browser does.
+- **Nothing leaks to the exit that should not:** `.i2p` names are never
+  sent to Tor; internal addresses (localhost, private and link-local
+  addresses, in any form) are refused; host names are resolved by the
+  exit, never locally.
+- **Bridges:** plain bridges, and the obfs4 and webtunnel transports,
+  built in: no pluggable transport program is needed.
+- **Console page:** bootstrap and traffic, circuits with their relays and
+  streams, entry guards, and the configuration with the options Orchid
+  skipped.
+
+## Requirements
+
+- I2P 2.11.0 or later
+- Java 17 or later (as I2P 2.11.0 itself requires)
+
+## Installing
+
+The plugin is signed by `mhatta@mhatta.org`, whose su3 certificate does
+not come with I2P. A router refuses to install an su3 plugin from a
+signer it does not know, so first:
+
+1. Download the certificate `mhatta_at_mhatta.org.crt` from the
+   [latest release](https://github.com/mhatta/i2p.plugins.orchid/releases/latest).
+2. Put it in `certificates/plugin/` under the router's configuration
+   directory, creating the directories if they are missing:
+
+   | System | Configuration directory |
+   |---|---|
+   | Linux | `~/.i2p` |
+   | Linux, as a service (Debian/Ubuntu package) | `/var/lib/i2p/i2p-config` |
+   | Windows | `%LOCALAPPDATA%\I2P` (`%APPDATA%\I2P` for older installs) |
+   | macOS | `~/Library/Application Support/i2p` |
+
+3. Install `orchid.su3` in the router console under
+   **Config → Plugins → Plugin Installation** (from its URL or from
+   the file).
+
+### Upgrading from 1.2.2-0.6 or earlier
+
+Versions up to 1.2.2-0.6 were signed by `zzz-plugin@mail.i2p`. A router
+refuses to update a plugin to one signed by someone else, so remove the
+old plugin first (**Config → Plugins → Delete**), then install this one.
+
+Removing the plugin also removes its configuration, `orchid.config`:
+keep a copy if you changed it. The option names changed with Orchid
+3.x; carry your settings over by hand (see [Configuration](#configuration)).
+
+## Using
+
+After installing, the plugin starts Orchid and registers it as the
+router's outproxy once Orchid has bootstrapped (this takes a minute or
+so the first time). The console gets a link, **Orchid**, to its page,
+`/orchid/`.
+
+The plugin is then used by every HTTP, CONNECT and SOCKS client tunnel
+that has **Use Outproxy Plugin** checked in the Hidden Services Manager
+(the default), for every host that is not an I2P one. It takes
+precedence over the outproxies listed for the tunnel.
+
+To check it, open <https://check.torproject.org/> through the I2P HTTP
+proxy (usually `127.0.0.1:4444`).
+
+## Configuration
+
+The configuration is `plugins/orchid/orchid.config` in the router's
+configuration directory. It is read when the plugin starts: after a
+change, stop and start the plugin under **Config → Plugins**.
+
+- Option names are Tor's (see the
+  [tor manual](https://gitlab.torproject.org/tpo/core/tor/-/blob/main/doc/man/tor.1.txt)),
+  without regard to case.
+- Values are written as in a `torrc`: booleans as `1` or `0`, intervals
+  as a number and a unit (`10 minutes`), lists separated by commas, and
+  `auto` where Tor accepts it.
+- Unknown, obsolete or bad options are skipped; they are listed in the
+  router log and on the plugin's page.
+
+The file installed with the plugin lists the usual options, commented
+out. The plugin's page shows all of them, with their current values and
+defaults. Some examples:
+
+```properties
+# exits in Germany or the Netherlands only
+exitNodes={de},{nl}
+strictNodes=1
+
+# share circuits between hosts (each host gets its own by default)
+isolateDestAddr=0
+```
+
+### Bridges
+
+Where Tor is blocked, set `useBridges=1` and give one bridge line per
+property, as `bridge`, `bridge.1`, `bridge.2`, and so on. Bridge lines
+can be had from <https://bridges.torproject.org/>.
+
+```properties
+useBridges=1
+bridge=obfs4 192.0.2.3:443 0123456789ABCDEF0123456789ABCDEF01234567 cert=... iat-mode=0
+bridge.1=webtunnel 192.0.2.2:443 0123456789ABCDEF0123456789ABCDEF01234568 url=https://example.com/path
+```
+
+The plugin's page counts the bridge lines but does not show them.
+
+## Privacy notes
+
+- **Isolation:** each destination host gets circuits of its own. When
+  more than 64 hosts have streams open at once (a page that loads from
+  many hosts), the streams beyond that share circuits rather than fail.
+- **Not a browser:** Tor Browser also hides much of what a browser gives
+  away (fingerprint, cookies, cache) and isolates by first-party site.
+  The plugin only carries the traffic: use a browser profile meant for
+  it.
+- **Logs:** destinations are logged only at DEBUG, and as `[scrubbed]`
+  while `safeLogging` is on (the default). The plugin's page shows the
+  destinations of open streams, as Orchid means applications to.
+- **Local only:** the outproxy is reachable only through the router's
+  own client tunnels.
+
+## Troubleshooting
+
+- Orchid's messages are in the router log (**Logs** in the console),
+  tagged `[Orchid]`. For more detail, set `com.subgraph.orchid` to
+  `DEBUG` under **Config → Logging**.
+- If the plugin's page shows the bootstrap stuck below 100%, Tor is
+  probably blocked where the router runs: try [bridges](#bridges).
+- Options that Orchid did not accept are listed at the top of the
+  configuration on the plugin's page.
+
+## Building
+
+You need Ant, Java 17 or later, `zip`, and the jars of I2P 2.11.0 or
+later, `i2p.jar` and `javax.servlet.jar`. Take them from an I2P
+installation, whose `lib/` holds both:
+
+```sh
+ant -Di2p.install=/path/to/i2p
+```
+
+or from an i2p.i2p source tree, by default `../i2p.i2p`, built far
+enough for `build/i2p.jar` and `apps/jetty/jettylib/javax.servlet.jar`:
+
+```sh
+ant -Di2pbase=/path/to/i2p.i2p
+```
+
+The build downloads the Orchid release jar from GitHub and checks its
+SHA-256 checksum. It also takes Tor's geoip database from
+`/usr/share/tor/geoip` (`apt install tor-geoipdb`), or the file named by
+`geoip.file`; see [geoip/README.txt](geoip/README.txt).
+
+| Target | Result |
+|---|---|
+| `ant prepare` | the plugin directory, `plugin/`, unsigned |
+| `ant` or `ant plugin` | also `orchid.su3` for new installs and `orchid-update.su3` for updates, signed |
+| `ant clean` | removes what the build made |
+
+### Signing
+
+The su3 files are signed with the key of the signer in
+`scripts/plugin.config`, kept in `~/.i2p-plugin-keys` (or
+`$PLUGIN_KEY_DIR`) as `<signer>.ks`, with `@` written as `_at_`. Make the
+key once, from a terminal (it asks for the password of the new key):
+
+```sh
+mkdir -p ~/.i2p-plugin-keys && chmod 700 ~/.i2p-plugin-keys
+java -cp /path/to/i2p.jar net.i2p.crypto.SU3File keygen -t RSA_SHA512_4096 \
+    ~/.i2p-plugin-keys/mhatta_at_mhatta.org.crt \
+    ~/.i2p-plugin-keys/mhatta_at_mhatta.org.ks mhatta@mhatta.org
+```
+
+Publish the `.crt` with each release; routers need it to install the
+plugin. Keep the `.ks` and its password safe: a lost key means that
+users have to remove the plugin and install it again.
+
+To move to a newer Orchid, set `orchid.version` and `orchid.sha256`
+(from the release's `SHA256SUMS`) in `build.xml`.
+
+## History
+
+- 2014: written by zzz around a fork of Orchid 1.2.2, maintained in the
+  I2P project's repositories.
+- 2019: front end reworked (1.2.2-0.6), the last version from there.
+- 2026: maintained here, on current Orchid releases.
+
+See [CHANGES.md](CHANGES.md) for every version.
+
+## License
+
+The plugin is under the 3-clause BSD license, as I2P; see
+[LICENSE.txt](LICENSE.txt). Orchid is under the 3-clause BSD license as
+well; the plugin ships its license as `licenses/LICENSE-Orchid.txt`.
+Tor's geoip database, made from the IPFire Location database, is under
+CC BY-SA 4.0; see [geoip/README.txt](geoip/README.txt).
