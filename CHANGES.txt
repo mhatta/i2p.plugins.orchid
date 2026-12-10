@@ -1,3 +1,9 @@
+* 2026-12 3.3.0-1
+ - Orchid 3.3.0: obfs4 bridges, in pure Java; unreachable bridges are
+   tried again with a backoff; internal addresses in an exit's answer
+   to a name lookup are dropped; Orchid stops quietly, and releases
+   everything when it fails to start
+
 * 2026-12 3.2.0-1
  - Maintained at https://github.com/mhatta/i2p.plugins.orchid;
    signed by mhatta@mhatta.org.  Remove the old plugin before installing.
