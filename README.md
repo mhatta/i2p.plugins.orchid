@@ -202,6 +202,14 @@ The plugin's page counts the bridge lines but does not show them.
   first relay of each circuit, are not linked, since that would tell the
   site which guards this computer uses; their fingerprints are in the
   tooltip.
+- **Plain HTTP stands out:** for `http://` URLs, I2P's HTTP proxy
+  rewrites the request and drops some headers (the `Accept` ones among
+  them), so requests look unlike any common browser, whatever the
+  `User-Agent`. HTTPS goes through unchanged: prefer it.
+- **Orchid is not tor:** the TLS of Orchid's connections to relays
+  differs from that of the C `tor`, so the guard, or anyone watching the
+  network, may tell that Orchid is used. Where using Tor at all must not
+  be seen, use obfs4 or webtunnel [bridges](#bridges).
 - **Local only:** the outproxy is reachable only through the router's
   own client tunnels.
 
