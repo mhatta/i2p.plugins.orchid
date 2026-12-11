@@ -60,6 +60,11 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     /** start of Orchid's message when all its isolation groups are busy */
     private static final String TOO_MANY_GROUPS = "Too many isolated streams";
 
+    /** the console's query parameter that shows the destinations of streams */
+    public static final String PARAM_DESTINATIONS = "destinations";
+    /** the query of the console page that shows them */
+    public static final String SHOW_DESTINATIONS = "?" + PARAM_DESTINATIONS + "=1";
+
     /**
      *  Instantiation only. Caller must call startup().
      *
@@ -408,8 +413,11 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
 
     /**
      *  Bootstrap, traffic, circuits and entry guards, as complete HTML tables.
+     *
+     *  @param askedForDestinations whether the user asked to see the
+     *         destinations of streams, which are hidden while SafeLogging is on
      */
-    public void renderStatusHTML(PrintWriter out) throws IOException {
+    public void renderStatusHTML(PrintWriter out, boolean askedForDestinations) throws IOException {
         TorClient client;
         synchronized (this) {
             client = _client;
@@ -417,7 +425,7 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         if (client == null)
             StatusRenderer.renderStopped(out);
         else
-            new StatusRenderer(client).render(out);
+            new StatusRenderer(client, askedForDestinations).render(out);
     }
 
 }

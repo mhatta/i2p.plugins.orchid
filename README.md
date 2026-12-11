@@ -105,8 +105,9 @@ precedence over the outproxies listed for the tunnel.
    as one of I2P's outproxies. In a browser set to use the proxy,
    <https://check.torproject.org/> says the same.
 3. While the request runs, its stream appears under an exit circuit in
-   the plugin's **Circuit Monitor**, with `check.torproject.org:443` as
-   its target.
+   the plugin's **Circuit Monitor**. Its target is hidden; click
+   **Show** next to *Destinations hidden* to see
+   `check.torproject.org:443`.
 
 ## Configuration
 
@@ -159,9 +160,13 @@ The plugin's page counts the bridge lines but does not show them.
   away (fingerprint, cookies, cache) and isolates by first-party site.
   The plugin only carries the traffic: use a browser profile meant for
   it.
-- **Logs:** destinations are logged only at DEBUG, and as `[scrubbed]`
-  while `safeLogging` is on (the default). The plugin's page shows the
-  destinations of open streams, as Orchid means applications to.
+- **Logs and console:** destinations are logged only at DEBUG, and as
+  `[scrubbed]` while `safeLogging` is on (the default). The router
+  console has no password by default, so other users of the same
+  computer can open it: while `safeLogging` is on, the plugin's page
+  hides the destinations of open streams until you click **Show**, and
+  is sent with `Cache-Control: no-store`, so that browsers do not keep
+  it. Set `safeLogging=0` to show and log them always.
 - **Local only:** the outproxy is reachable only through the router's
   own client tunnels.
 

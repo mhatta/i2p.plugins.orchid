@@ -24,8 +24,11 @@ import net.i2p.data.DataHelper;
  *
  *  Everything comes from Orchid's snapshots for applications
  *  (TorClient#getCircuits() and friends), which do not change after they
- *  are taken.  The relays and the destinations of streams are shown to
- *  the user, as Orchid means them to be, but never logged.
+ *  are taken.  The relays are shown to the user, never logged.  The
+ *  destinations of streams tell what the user is reaching: while Orchid's
+ *  SafeLogging is on (the default), they are hidden unless the user asks
+ *  for them, as the console has no password and other local users may
+ *  open it.
  *
  *  The markup follows what the dashboard of the Orchid fork produced for
  *  this plugin, so that orchid.css still applies.
@@ -46,21 +49,29 @@ class StatusRenderer {
     private final List<CircuitInfo> _circuits;
     private final List<GuardInfo> _guards;
     private final boolean _usesBridges;
+    /** SafeLogging is on: destinations are hidden unless asked for */
+    private final boolean _safeLogging;
+    /** the user asked for the destinations */
+    private final boolean _askedForDestinations;
 
     /**
      *  Takes the snapshots at once.
      *
      *  @param client running or starting
+     *  @param askedForDestinations whether the user asked to see the
+     *         destinations of streams; they are shown anyway with SafeLogging off
      */
-    public StatusRenderer(TorClient client) {
+    public StatusRenderer(TorClient client, boolean askedForDestinations) {
         this(client.getBootstrapPercent(), client.getBootstrapMessage(), client.isDormant(),
              client.getTrafficInfo(), client.getCircuits(), client.getEntryGuards(),
-             client.getConfig().getUseBridges());
+             client.getConfig().getUseBridges(), client.getConfig().getSafeLogging(),
+             askedForDestinations);
     }
 
     /** for tests */
     StatusRenderer(int bootstrapPercent, String bootstrapMessage, boolean dormant, TrafficInfo traffic,
-                   List<CircuitInfo> circuits, List<GuardInfo> guards, boolean usesBridges) {
+                   List<CircuitInfo> circuits, List<GuardInfo> guards, boolean usesBridges,
+                   boolean safeLogging, boolean askedForDestinations) {
         _bootstrapPercent = bootstrapPercent;
         _bootstrapMessage = bootstrapMessage;
         _dormant = dormant;
@@ -68,6 +79,12 @@ class StatusRenderer {
         _circuits = circuits;
         _guards = guards;
         _usesBridges = usesBridges;
+        _safeLogging = safeLogging;
+        _askedForDestinations = askedForDestinations;
+    }
+
+    private boolean showDestinations() {
+        return !_safeLogging || _askedForDestinations;
     }
 
     /**
@@ -117,7 +134,18 @@ class StatusRenderer {
     private void renderCircuits(StringBuilder buf) {
         List<CircuitInfo> circuits = _circuits;
         buf.append("<table id=\"circuitmon\" width=\"100%\">\n<tr><th colspan=\"4\" align=\"left\">Circuit Monitor");
-        buf.append(" <span class=\"circuitcount\">").append(circuits.size()).append("</span></th></tr>\n");
+        buf.append(" <span class=\"circuitcount\">").append(circuits.size()).append("</span>");
+        if (_safeLogging) {
+            // a link, not a form: it only changes what this page shows
+            buf.append(" <span class=\"destinations\" style=\"float: right; font-weight: normal;\">");
+            if (_askedForDestinations)
+                buf.append("Destinations shown &middot; <a href=\".\">Hide</a>");
+            else
+                buf.append("<span title=\"Hidden while safeLogging is on, as other users of this computer may open the console\">" +
+                           "Destinations hidden</span> &middot; <a href=\"").append(OrchidController.SHOW_DESTINATIONS).append("\">Show</a>");
+            buf.append("</span>");
+        }
+        buf.append("</th></tr>\n");
         buf.append("<tr class=\"subtitle\"><th align=\"left\">#</th><th align=\"left\">Type</th>" +
                    "<th align=\"left\">State</th><th align=\"left\" width=\"50%\">Participants</th></tr>\n");
         if (circuits.isEmpty()) {
@@ -140,7 +168,7 @@ class StatusRenderer {
             }
             buf.append("</span></td></tr>\n");
             for (StreamInfo si : ci.getStreams()) {
-                renderStream(buf, si);
+                renderStream(buf, si, showDestinations());
             }
         }
         buf.append("</table>\n");
@@ -283,10 +311,15 @@ class StatusRenderer {
         return buf.toString();
     }
 
-    private static void renderStream(StringBuilder buf, StreamInfo si) {
+    private static void renderStream(StringBuilder buf, StreamInfo si, boolean showDestination) {
         buf.append("<tr class=\"stream\"><td></td><td colspan=\"2\"><b class=\"target\" title=\"Target\">Target:</b> ");
         String host = si.getHost();
-        switch (si.getKind()) {
+        StreamInfo.Kind kind = si.getKind();
+        if (!showDestination && kind != StreamInfo.Kind.DIRECTORY && kind != StreamInfo.Kind.ONION_SERVICE) {
+            buf.append(kind == StreamInfo.Kind.RESOLVE ? "<i>name lookup</i>" : "<i>hidden</i>");
+            kind = null;
+        }
+        if (kind != null) switch (kind) {
             case DIRECTORY:
                 buf.append("<i>directory request</i>");
                 break;

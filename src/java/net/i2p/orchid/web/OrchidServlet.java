@@ -142,6 +142,12 @@ public class OrchidServlet extends HttpServlet {
     @Override
     public void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         resp.setHeader("X-Frame-Options", "SAMEORIGIN");
+        // the page shows the circuits and guards in use: keep it out of
+        // caches, and do not tell the sites it links to where it was
+        resp.setHeader("Cache-Control", "no-store");
+        resp.setHeader("Referrer-Policy", "no-referrer");
+        resp.setHeader("X-Content-Type-Options", "nosniff");
+        boolean askedForDestinations = "1".equals(req.getParameter(OrchidController.PARAM_DESTINATIONS));
 
         req.setCharacterEncoding("UTF-8");
         resp.setCharacterEncoding("UTF-8");
@@ -192,9 +198,11 @@ public class OrchidServlet extends HttpServlet {
                   Tor.getFullVersion() + "</td></tr>\n</table>\n</td></tr>\n");
         if (c != null) {
             out.write("<!-- Circuit Status -->\n<tr><th id=\"circuitstatus\" align=\"left\">Circuit Status&nbsp;" +
-                      "<span id=\"refresh\" style=\"float: right;\"><a href=\".\">Refresh</a></span></th></tr>\n");
+                      "<span id=\"refresh\" style=\"float: right;\"><a href=\"" +
+                      (askedForDestinations ? OrchidController.SHOW_DESTINATIONS : ".") +
+                      "\">Refresh</a></span></th></tr>\n");
             out.write("<tr><td>\n<hr>\n");
-            c.renderStatusHTML(out);
+            c.renderStatusHTML(out, askedForDestinations);
             out.write("</td></tr>\n<!-- end Circuit Status -->\n");
             TorConfig tc = c.getConfig();
             out.write("<tr id=\"configsection\"><td>\n<hr>\n<div id=\"configtitle\"><b>Configuration Parameters</b>&nbsp;\n" +
