@@ -115,9 +115,14 @@ version=${release.number}-b${build.number}
                 <equals arg1="${release.password.su3}" arg2=""/>
             </condition>
         </fail>
+        <!-- empty for the default keystore password, "changeit" -->
+        <input message="Enter su3 keystore password (empty if it is the default):" addproperty="release.password.keystore" defaultvalue="">
+            <handler classname="org.apache.tools.ant.input.SecureInputHandler" />
+        </input>
         <!-- this fails if there is no su3 key yet; makeplugin.sh says how to make one -->
         <exec executable="scripts/makeplugin.sh" inputstring="${release.password.su3}" failonerror="true" >
             <env key="I2PJAR" file="${i2plib}/i2p.jar" />
+            <env key="SU3_KEYSTORE_PASSWORD" value="${release.password.keystore}" />
             <arg value="plugin" />
         </exec>
         <move file="orchid.su3" tofile="orchid-update.su3" overwrite="true" />
@@ -129,6 +134,7 @@ version=${release.number}-b${build.number}
 </echo>
         <exec executable="scripts/makeplugin.sh" inputstring="${release.password.su3}" failonerror="true" >
             <env key="I2PJAR" file="${i2plib}/i2p.jar" />
+            <env key="SU3_KEYSTORE_PASSWORD" value="${release.password.keystore}" />
             <arg value="plugin" />
         </exec>
     </target>

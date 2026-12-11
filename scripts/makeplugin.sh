@@ -8,8 +8,13 @@
 #  under the name of the signer in plugindir/plugin.config:
 #  mhatta_at_mail.i2p.ks (private, in a Java keystore) and
 #  mhatta_at_mail.i2p.crt (the certificate routers need to verify the plugin).
-#  If there is no key yet, one is made; keytool asks for the keystore
-#  password twice.  The password is read from standard input.
+#  If there is no key yet, one is made; keytool asks for the key
+#  password twice.  The key password is read from standard input.
+#
+#  The keystore has a password of its own, "changeit" unless the key was
+#  made with "SU3File keygen -p".  Give any other in $SU3_KEYSTORE_PASSWORD.
+#  (SU3File takes it on its command line, where other local users can see
+#  it while it signs.)
 #
 #  i2p.jar is taken from $I2PJAR, or from $I2P/lib, or ../i2p/pkg-temp/lib.
 #
@@ -133,7 +138,12 @@ cd "$OPWD"
 
 # sign it
 echo 'Signing. ...'
-java -cp "$CPATH" net.i2p.crypto.SU3File sign -c PLUGIN -t $KEYTYPE plugin.zip "$SU3" "$PRIVKEYSTORE" "$VERSION" "$SIGNER" || exit 1
+if [ -n "$SU3_KEYSTORE_PASSWORD" ]
+then
+	java -cp "$CPATH" net.i2p.crypto.SU3File sign -c PLUGIN -t $KEYTYPE -p "$SU3_KEYSTORE_PASSWORD" plugin.zip "$SU3" "$PRIVKEYSTORE" "$VERSION" "$SIGNER" || exit 1
+else
+	java -cp "$CPATH" net.i2p.crypto.SU3File sign -c PLUGIN -t $KEYTYPE plugin.zip "$SU3" "$PRIVKEYSTORE" "$VERSION" "$SIGNER" || exit 1
+fi
 rm -f plugin.zip
 
 # verify

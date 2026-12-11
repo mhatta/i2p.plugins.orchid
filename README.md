@@ -200,6 +200,12 @@ java -cp /path/to/i2p.jar net.i2p.crypto.SU3File keygen -t RSA_SHA512_4096 \
     ~/.i2p-plugin-keys/mhatta_at_mail.i2p.ks mhatta@mail.i2p
 ```
 
+The keystore has a password of its own: `changeit`, unless the key was
+made with `keygen -p <password>`. `ant` asks for both passwords; leave the
+keystore password empty if it is the default. (`SU3File` takes the
+keystore password on its command line, where other local users can see
+it while it signs.)
+
 Publish the `.crt` with each release; routers need it to install the
 plugin. Keep the `.ks` and its password safe: a lost key means that
 users have to remove the plugin and install it again.
