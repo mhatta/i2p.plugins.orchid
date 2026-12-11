@@ -13,3 +13,5 @@
 /scripts/build.number
 *.su3
 *.xpi2p
+/SHA256SUMS
+/*_at_*.crt

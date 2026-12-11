@@ -52,7 +52,18 @@ signer it does not know, so first:
 
 1. Download the certificate `mhatta_at_mail.i2p.crt` from the
    [latest release](https://github.com/mhatta/i2p.plugins.orchid/releases/latest).
-2. Put it in `certificates/plugin/` under the router's configuration
+2. Check its fingerprint. Whoever could replace the plugin on GitHub
+   could replace the certificate too, so compare it with the fingerprint
+   published apart from GitHub: in the OpenPGP-signed git tag of the
+   release (`git tag -v <tag>`) and on <https://www.mhatta.org/>.
+
+   ```sh
+   keytool -printcert -file mhatta_at_mail.i2p.crt | grep SHA256:
+   # or
+   openssl x509 -in mhatta_at_mail.i2p.crt -noout -fingerprint -sha256
+   ```
+
+3. Put it in `certificates/plugin/` under the router's configuration
    directory, creating the directories if they are missing:
 
    | System | Configuration directory |
@@ -62,7 +73,7 @@ signer it does not know, so first:
    | Windows | `%LOCALAPPDATA%\I2P` (`%APPDATA%\I2P` for older installs) |
    | macOS | `~/Library/Application Support/i2p` |
 
-3. Install `orchid.su3` in the router console under
+4. Install `orchid.su3` in the router console under
    **Config → Plugins → Plugin Installation** (from its URL or from
    the file).
 
@@ -270,8 +281,12 @@ keystore password empty if it is the default. (`SU3File` takes the
 keystore password on its command line, where other local users can see
 it while it signs.)
 
-Publish the `.crt` with each release; routers need it to install the
-plugin. Keep the `.ks` and its password safe: a lost key means that
+`ant plugin` also puts the certificate, `mhatta_at_mail.i2p.crt`, and
+`SHA256SUMS` of the su3 files and the certificate next to the su3 files,
+and prints the certificate's fingerprint. Publish all four with each
+release; routers need the certificate to install the plugin. Publish
+the fingerprint apart from GitHub as well (in the signed tag and on the
+website), so that users can check the certificate. Keep the `.ks` and its password safe: a lost key means that
 users have to remove the plugin and install it again.
 
 To move to a newer Orchid, set `orchid.version` and `orchid.sha256`

@@ -137,6 +137,54 @@ version=${release.number}-b${build.number}
             <env key="SU3_KEYSTORE_PASSWORD" value="${release.password.keystore}" />
             <arg value="plugin" />
         </exec>
+        <antcall target="release-files" />
+    </target>
+
+    <!--
+      Next to the su3 files: the signer's certificate, which routers need
+      to install the plugin, and SHA256SUMS of the three.  The certificate's
+      fingerprint is printed, to be published apart from GitHub.
+    -->
+    <target name="release-files">
+        <property environment="env" />
+        <condition property="plugin.key.dir" value="${env.PLUGIN_KEY_DIR}">
+            <isset property="env.PLUGIN_KEY_DIR" />
+        </condition>
+        <property name="plugin.key.dir" location="${user.home}/.i2p-plugin-keys" />
+        <loadproperties srcFile="scripts/plugin.config" prefix="pc." />
+        <!-- as routers look it up in certificates/plugin/ -->
+        <loadresource property="key.name">
+            <propertyresource name="pc.signer" />
+            <filterchain>
+                <tokenfilter>
+                    <replacestring from="@" to="_at_" />
+                </tokenfilter>
+            </filterchain>
+        </loadresource>
+        <copy file="${plugin.key.dir}/${key.name}.crt" todir="." overwrite="true" force="true" />
+        <exec executable="sha256sum" output="SHA256SUMS" failonerror="true">
+            <arg value="orchid.su3" />
+            <arg value="orchid-update.su3" />
+            <arg value="${key.name}.crt" />
+        </exec>
+        <exec executable="keytool" outputproperty="crt.printcert" failonerror="false" failifexecutionfails="false">
+            <arg value="-printcert" />
+            <arg value="-file" />
+            <arg value="${key.name}.crt" />
+        </exec>
+        <loadresource property="crt.fingerprint">
+            <propertyresource name="crt.printcert" />
+            <filterchain>
+                <linecontains>
+                    <contains value="SHA256:" />
+                </linecontains>
+                <trim />
+            </filterchain>
+        </loadresource>
+        <property name="crt.fingerprint" value="(keytool not found; see the README)" />
+        <echo message="Publish orchid.su3, orchid-update.su3, ${key.name}.crt and SHA256SUMS." />
+        <echo message="Certificate fingerprint, to publish apart from GitHub as well:" />
+        <echo message="  ${crt.fingerprint}" />
     </target>
 
     <target name="distclean" depends="clean" />
@@ -161,6 +209,10 @@ version=${release.number}-b${build.number}
         <delete file="plugin/CHANGES.md" />
         <delete file="orchid.su3" />
         <delete file="orchid-update.su3" />
+        <delete file="SHA256SUMS" />
+        <delete>
+            <fileset dir="." includes="*_at_*.crt" />
+        </delete>
     </target>
 
 </project>
