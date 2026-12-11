@@ -88,8 +88,25 @@ that has **Use Outproxy Plugin** checked in the Hidden Services Manager
 (the default), for every host that is not an I2P one. It takes
 precedence over the outproxies listed for the tunnel.
 
-To check it, open <https://check.torproject.org/> through the I2P HTTP
-proxy (usually `127.0.0.1:4444`).
+### Checking that it works
+
+1. On the plugin's page, `/orchid/`, **Status** should be *Running*,
+   **Registered with I2P** *Yes*, and **Bootstrap** 100%. *In progress...*
+   means Orchid has not finished bootstrapping yet.
+2. Ask Tor's check service through the I2P HTTP proxy (usually
+   `127.0.0.1:4444`):
+
+   ```sh
+   curl -x http://127.0.0.1:4444 https://check.torproject.org/api/ip
+   ```
+
+   `"IsTor":true` means the request left through a Tor exit, so through
+   the plugin. `"IsTor":false` means it went out some other way, such
+   as one of I2P's outproxies. In a browser set to use the proxy,
+   <https://check.torproject.org/> says the same.
+3. While the request runs, its stream appears under an exit circuit in
+   the plugin's **Circuit Monitor**, with `check.torproject.org:443` as
+   its target.
 
 ## Configuration
 
@@ -149,6 +166,24 @@ The plugin's page counts the bridge lines but does not show them.
   own client tunnels.
 
 ## Troubleshooting
+
+- **Install failed: "unknown signer: mhatta@mail.i2p"**: the router
+  has no certificate for the signer. Put `mhatta_at_mail.i2p.crt` in
+  `certificates/plugin/` under the router's configuration directory
+  (see [Installing](#installing)).
+- **Install failed: "bad signature"**: the router has a certificate
+  named `mhatta_at_mail.i2p.crt`, but not the one for the key that
+  signed the plugin. Most often it is an old copy in the installation
+  directory, such as `/usr/share/i2p/certificates/plugin/` for the
+  Debian/Ubuntu package, which the router reads *before* the
+  configuration directory. Remove it, keep only the current certificate
+  in the configuration directory, and install again. To check a
+  certificate against the plugin file:
+
+  ```sh
+  java -cp /path/to/i2p/lib/i2p.jar net.i2p.crypto.SU3File verifysig \
+      -k mhatta_at_mail.i2p.crt orchid.su3
+  ```
 
 - Orchid's messages are in the router log (**Logs** in the console),
   tagged `[Orchid]`. For more detail, set `com.subgraph.orchid` to
