@@ -12,6 +12,7 @@ Versions are the version of Orchid, then the revision of the plugin for it.
 - Console: the destinations of streams are hidden while `safeLogging` is on (the default), until **Show** is clicked; the page is sent with `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`
 - Console: entry guards, and the first relay of each circuit, are no longer linked to Relay Search, which would tell metrics.torproject.org which guards the router uses; their fingerprints are in the tooltip
 - Console: a warning while Orchid is not the registered outproxy, as I2PTunnel then uses the tunnel's I2P outproxies instead; the README says how to use Tor only
+- `orchid.config`: a `#` in a value, as in some bridge lines, is kept instead of cutting the line short; comments only at the start of a line
 - Orchid is no longer left registered when the plugin is stopped while it bootstraps, nor started after the webapp is stopped; if another outproxy plugin is registered, the error is logged and the console says so instead of "Yes"
 - The console page answers GET only; drop the Jetty-derived `BasicServlet` (Apache-2.0), which the page no longer needed, and the stale `scripts/runtor`
 

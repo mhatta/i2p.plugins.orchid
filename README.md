@@ -138,6 +138,9 @@ change, stop and start the plugin under **Config → Plugins**.
   `auto` where Tor accepts it.
 - Unknown, obsolete or bad options are skipped; they are listed in the
   router log and on the plugin's page.
+- A line is a comment only if it starts with `#`. A `#` after a value
+  is part of the value (bridge lines may hold one), so do not put
+  comments at the end of a line.
 
 The file installed with the plugin lists the usual options, commented
 out. The plugin's page shows all of them, with their current values and

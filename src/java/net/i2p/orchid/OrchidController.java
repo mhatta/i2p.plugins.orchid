@@ -5,11 +5,15 @@ package net.i2p.orchid;
  *  BSD License
  */
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.ConnectException;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -24,7 +28,6 @@ import com.subgraph.orchid.config.TorConfigProperties;
 import net.i2p.I2PAppContext;
 import net.i2p.app.*;
 import static net.i2p.app.ClientAppState.*;
-import net.i2p.data.DataHelper;
 import net.i2p.util.Log;
 
 /**
@@ -388,9 +391,9 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             _configProblems = Collections.emptyList();
             return;
         }
-        Properties p = new Properties();
+        Properties p;
         try {
-            DataHelper.loadProps(p, _configFile);
+            p = readConfigFile(_configFile);
         } catch (IOException ioe) {
             _configProblems = Collections.singletonList("Cannot read " + _configFile + ": " + ioe.getMessage());
             if (log && _log.shouldLog(Log.WARN))
@@ -409,6 +412,33 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
                     _log.warn("Orchid configuration: " + problem);
             }
         }
+    }
+
+    /**
+     *  orchid.config: name=value lines, in UTF-8; lines that start with
+     *  # or ; are comments.  Unlike DataHelper.loadProps(), a # later in
+     *  a line is kept, as bridge lines may hold one (a webtunnel URL with
+     *  a fragment), and cutting them short would go unnoticed.
+     */
+    static Properties readConfigFile(File f) throws IOException {
+        Properties rv = new Properties();
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
+            String line;
+            boolean first = true;
+            while ((line = in.readLine()) != null) {
+                if (first && line.startsWith("\uFEFF"))
+                    line = line.substring(1);
+                first = false;
+                line = line.trim();
+                if (line.isEmpty() || line.charAt(0) == '#' || line.charAt(0) == ';')
+                    continue;
+                int split = line.indexOf('=');
+                if (split <= 0)
+                    continue;
+                rv.setProperty(line.substring(0, split).trim(), line.substring(split + 1).trim());
+            }
+        }
+        return rv;
     }
 
     /**
