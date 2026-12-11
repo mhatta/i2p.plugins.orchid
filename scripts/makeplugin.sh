@@ -6,8 +6,8 @@
 #
 #  The su3 signing key is kept in $PLUGIN_KEY_DIR (default ~/.i2p-plugin-keys),
 #  under the name of the signer in plugindir/plugin.config:
-#  mhatta_at_mhatta.org.ks (private, in a Java keystore) and
-#  mhatta_at_mhatta.org.crt (the certificate routers need to verify the plugin).
+#  mhatta_at_mail.i2p.ks (private, in a Java keystore) and
+#  mhatta_at_mail.i2p.crt (the certificate routers need to verify the plugin).
 #  If there is no key yet, one is made; keytool asks for the keystore
 #  password twice.  The password is read from standard input.
 #

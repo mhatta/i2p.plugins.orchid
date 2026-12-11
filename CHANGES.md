@@ -12,7 +12,7 @@ Versions are the version of Orchid, then the revision of the plugin for it.
 
 ## 3.2.0-1 — 2026-12
 
-- Maintained at <https://github.com/mhatta/i2p.plugins.orchid>; signed by mhatta@mhatta.org. Remove the old plugin before installing.
+- Maintained at <https://github.com/mhatta/i2p.plugins.orchid>; signed by mhatta@mail.i2p. Remove the old plugin before installing.
 - Use Orchid 3.2.0, unmodified, in place of the fork of Orchid 1.2.2: v3 onion services, ntor-v3, congestion control, WebTunnel bridges, current directory authorities and protocols
 - `orchid.config`: option names of Orchid 3.x (Tor's names); unknown options are logged and skipped
 - Tor's geoip database (IPFire Location) in place of MaxMind `GeoIP.dat`

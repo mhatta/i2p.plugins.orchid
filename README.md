@@ -46,11 +46,11 @@ unmodified.
 
 ## Installing
 
-The plugin is signed by `mhatta@mhatta.org`, whose su3 certificate does
+The plugin is signed by `mhatta@mail.i2p`, whose su3 certificate does
 not come with I2P. A router refuses to install an su3 plugin from a
 signer it does not know, so first:
 
-1. Download the certificate `mhatta_at_mhatta.org.crt` from the
+1. Download the certificate `mhatta_at_mail.i2p.crt` from the
    [latest release](https://github.com/mhatta/i2p.plugins.orchid/releases/latest).
 2. Put it in `certificates/plugin/` under the router's configuration
    directory, creating the directories if they are missing:
@@ -196,8 +196,8 @@ key once, from a terminal (it asks for the password of the new key):
 ```sh
 mkdir -p ~/.i2p-plugin-keys && chmod 700 ~/.i2p-plugin-keys
 java -cp /path/to/i2p.jar net.i2p.crypto.SU3File keygen -t RSA_SHA512_4096 \
-    ~/.i2p-plugin-keys/mhatta_at_mhatta.org.crt \
-    ~/.i2p-plugin-keys/mhatta_at_mhatta.org.ks mhatta@mhatta.org
+    ~/.i2p-plugin-keys/mhatta_at_mail.i2p.crt \
+    ~/.i2p-plugin-keys/mhatta_at_mail.i2p.ks mhatta@mail.i2p
 ```
 
 Publish the `.crt` with each release; routers need it to install the
