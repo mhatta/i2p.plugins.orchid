@@ -195,7 +195,10 @@ The plugin's page counts the bridge lines but does not show them.
   computer can open it: while `safeLogging` is on, the plugin's page
   hides the destinations of open streams until you click **Show**, and
   is sent with `Cache-Control: no-store`, so that browsers do not keep
-  it. Set `safeLogging=0` to show and log them always.
+  it. Set `safeLogging=0` to show and log them always. **Show** is
+  open to anyone who can open the console: on a computer with other
+  users, set a console password (**Config → UI → Router Console
+  Password**). Bridge addresses are not shown on the page.
 - **Relay Search links:** the nicknames of middle and exit relays on the
   plugin's page link to Relay Search on metrics.torproject.org, which
   opens in your usual browser, not through Tor. Entry guards, and the

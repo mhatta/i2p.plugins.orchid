@@ -230,6 +230,9 @@ public class OrchidServlet extends HttpServlet {
             buf.append("I2PTunnel uses Orchid once it has bootstrapped. ");
         else if (c.isOtherRegistered())
             buf.append("Another outproxy plugin is registered with the router, and I2PTunnel uses that one. ");
+        else if (c.getState() == ClientAppState.RUNNING)
+            // another outproxy was registered when Orchid bootstrapped, and has left since
+            buf.append("Orchid runs, but could not register as the outproxy when it started: stop and start the plugin. ");
         else
             buf.append("Orchid is not running. ");
         buf.append("Until then, client tunnels with <i>Use Outproxy Plugin</i> reach the clearnet " +

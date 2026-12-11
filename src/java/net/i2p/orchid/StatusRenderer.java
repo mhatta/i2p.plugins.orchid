@@ -163,8 +163,8 @@ class StatusRenderer {
             for (RelayInfo r : ci.getPath()) {
                 if (!first)
                     buf.append(" <span class=\"hidden\">-&gt; </span>");
-                // the first hop is an entry guard (or a bridge)
-                renderRelay(buf, r, !first);
+                // the first hop is an entry guard, or a bridge
+                renderRelay(buf, r, !first, first && _usesBridges);
                 first = false;
             }
             buf.append("</span></td></tr>\n");
@@ -242,12 +242,18 @@ class StatusRenderer {
      *  who a Tor user is.  Their fingerprint is in the tooltip, to be
      *  looked up from Tor Browser if need be.
      *
+     *  Bridges are as secret as the bridge lines, which the page does not
+     *  show either: no address, port or fingerprint.
+     *
      *  @param link whether to link the nickname to Relay Search;
      *              false for guards and the first hop of circuits
+     *  @param isBridge the first hop of a circuit while bridges are used
      */
-    private void renderRelay(StringBuilder buf, RelayInfo r, boolean link) {
+    private void renderRelay(StringBuilder buf, RelayInfo r, boolean link, boolean isBridge) {
         String cc = r.getCountryCode();
-        String address = r.getAddress();
+        // a bridge not in the consensus, as the first hop or elsewhere
+        boolean bridge = isBridge || (_usesBridges && r.getVersion() == null && r.getFlags().isEmpty());
+        String address = bridge ? null : r.getAddress();
         buf.append("<span class=\"nodecontainer\"><span class=\"hidden\">[</span><span class=\"node\">");
         // flag, with the country and address as its tooltip
         buf.append("<span class=\"flag\" data-country=\"");
@@ -273,13 +279,13 @@ class StatusRenderer {
         if (!details.isEmpty())
             buf.append(" data-ipv4=\"").append(DataHelper.escapeHTML(details)).append('"');
         buf.append('>');
-        String label = nickname != null ? nickname : r.getFingerprint().substring(0, 8);
         String fp = r.getFingerprint();
-        boolean bridge = _usesBridges && r.getVersion() == null && r.getFlags().isEmpty();
-        if (!link || bridge) {
-            // a guard or first hop; or a bridge, not in the consensus,
-            // which Relay Search lists only by hashed fingerprint
-            buf.append("<span title=\"").append(fp).append(bridge ? " (bridge)" : " (entry guard: not linked to Relay Search)")
+        String label = nickname != null ? nickname : (bridge ? "bridge" : fp.substring(0, 8));
+        if (bridge) {
+            // Relay Search lists bridges only by hashed fingerprint anyway
+            buf.append("<span title=\"Bridge\">").append(DataHelper.escapeHTML(label)).append("</span>");
+        } else if (!link) {
+            buf.append("<span title=\"").append(fp).append(" (first hop or entry guard: not linked to Relay Search)")
                .append("\">").append(DataHelper.escapeHTML(label)).append("</span>");
         } else {
             buf.append("<a href=\"").append(RELAY_SEARCH).append(fp)
@@ -382,7 +388,8 @@ class StatusRenderer {
         }
         for (GuardInfo gi : guards) {
             buf.append("<tr><td>");
-            renderRelay(buf, gi.getRelay(), false);
+            // with bridges, the guards are bridges
+            renderRelay(buf, gi.getRelay(), false, _usesBridges);
             buf.append("</td><td>");
             if (gi.isPrimary())
                 buf.append("<span title=\"Used first, in this order\">Primary</span>");
