@@ -167,6 +167,12 @@ The plugin's page counts the bridge lines but does not show them.
   hides the destinations of open streams until you click **Show**, and
   is sent with `Cache-Control: no-store`, so that browsers do not keep
   it. Set `safeLogging=0` to show and log them always.
+- **Relay Search links:** the nicknames of middle and exit relays on the
+  plugin's page link to Relay Search on metrics.torproject.org, which
+  opens in your usual browser, not through Tor. Entry guards, and the
+  first relay of each circuit, are not linked, since that would tell the
+  site which guards this computer uses; their fingerprints are in the
+  tooltip.
 - **Local only:** the outproxy is reachable only through the router's
   own client tunnels.
 

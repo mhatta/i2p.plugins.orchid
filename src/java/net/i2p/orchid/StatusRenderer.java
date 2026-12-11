@@ -163,8 +163,9 @@ class StatusRenderer {
             for (RelayInfo r : ci.getPath()) {
                 if (!first)
                     buf.append(" <span class=\"hidden\">-&gt; </span>");
+                // the first hop is an entry guard (or a bridge)
+                renderRelay(buf, r, !first);
                 first = false;
-                renderRelay(buf, r);
             }
             buf.append("</span></td></tr>\n");
             for (StreamInfo si : ci.getStreams()) {
@@ -234,8 +235,17 @@ class StatusRenderer {
     /**
      *  A relay as the fork's dashboard showed it: flag, nickname linked to
      *  Relay Search, details in the tooltip, address for copying.
+     *
+     *  Entry guards are not linked: opening Relay Search from the user's
+     *  usual browser would tell metrics.torproject.org, and anyone on the
+     *  way, which guards this computer uses, and the guards narrow down
+     *  who a Tor user is.  Their fingerprint is in the tooltip, to be
+     *  looked up from Tor Browser if need be.
+     *
+     *  @param link whether to link the nickname to Relay Search;
+     *              false for guards and the first hop of circuits
      */
-    private void renderRelay(StringBuilder buf, RelayInfo r) {
+    private void renderRelay(StringBuilder buf, RelayInfo r, boolean link) {
         String cc = r.getCountryCode();
         String address = r.getAddress();
         buf.append("<span class=\"nodecontainer\"><span class=\"hidden\">[</span><span class=\"node\">");
@@ -264,13 +274,17 @@ class StatusRenderer {
             buf.append(" data-ipv4=\"").append(DataHelper.escapeHTML(details)).append('"');
         buf.append('>');
         String label = nickname != null ? nickname : r.getFingerprint().substring(0, 8);
-        if (_usesBridges && r.getVersion() == null && r.getFlags().isEmpty()) {
-            // a bridge, not in the consensus: Relay Search lists bridges
-            // only by hashed fingerprint
-            buf.append(DataHelper.escapeHTML(label));
+        String fp = r.getFingerprint();
+        boolean bridge = _usesBridges && r.getVersion() == null && r.getFlags().isEmpty();
+        if (!link || bridge) {
+            // a guard or first hop; or a bridge, not in the consensus,
+            // which Relay Search lists only by hashed fingerprint
+            buf.append("<span title=\"").append(fp).append(bridge ? " (bridge)" : " (entry guard: not linked to Relay Search)")
+               .append("\">").append(DataHelper.escapeHTML(label)).append("</span>");
         } else {
-            buf.append("<a href=\"").append(RELAY_SEARCH).append(r.getFingerprint())
-               .append("\" target=\"_blank\" rel=\"noreferrer\" title=\"").append(r.getFingerprint()).append("\">")
+            buf.append("<a href=\"").append(RELAY_SEARCH).append(fp)
+               .append("\" target=\"_blank\" rel=\"noreferrer noopener\" title=\"").append(fp)
+               .append(" on Relay Search (metrics.torproject.org, an external site)\">")
                .append(DataHelper.escapeHTML(label)).append("</a>");
         }
         buf.append("</span>");
@@ -278,7 +292,10 @@ class StatusRenderer {
             buf.append("<span class=\"hidden\"> (<b>").append(DataHelper.escapeHTML(address));
             if (r.getOrPort() > 0)
                 buf.append(':').append(r.getOrPort());
-            buf.append("</b>)</span>");
+            buf.append("</b>");
+            if (!link)
+                buf.append(' ').append(fp);
+            buf.append(")</span>");
         }
         buf.append("</span><span class=\"hidden\">]</span></span>");
     }
@@ -365,7 +382,7 @@ class StatusRenderer {
         }
         for (GuardInfo gi : guards) {
             buf.append("<tr><td>");
-            renderRelay(buf, gi.getRelay());
+            renderRelay(buf, gi.getRelay(), false);
             buf.append("</td><td>");
             if (gi.isPrimary())
                 buf.append("<span title=\"Used first, in this order\">Primary</span>");
