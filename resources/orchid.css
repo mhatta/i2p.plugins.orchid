@@ -964,3 +964,8 @@ tr.subtitle th {
     width: 12.5%;
 }
 }
+
+/* Orchid is not the registered outproxy (yet) */
+#outproxywarning {
+    border-left: 4px solid #d80;
+}

@@ -196,6 +196,8 @@ public class OrchidServlet extends HttpServlet {
         out.write("</td>" +
                   "<td  align=\"center\">" +
                   Tor.getFullVersion() + "</td></tr>\n</table>\n</td></tr>\n");
+        if (c == null || !c.isRegistered())
+            out.write(outproxyWarning(c));
         if (c != null) {
             out.write("<!-- Circuit Status -->\n<tr><th id=\"circuitstatus\" align=\"left\">Circuit Status&nbsp;" +
                       "<span id=\"refresh\" style=\"float: right;\"><a href=\"" +
@@ -215,6 +217,27 @@ public class OrchidServlet extends HttpServlet {
         out.write("<script src=\"" + RESOURCES + "ajaxRefresh.js\" type=\"application/javascript\"></script>\n");
         out.write("<script src=\"" + RESOURCES + "toggleConfig.js\" type=\"application/javascript\"></script>\n");
         out.write(FOOTER);
+    }
+
+    /**
+     *  What happens while Orchid is not the registered outproxy:
+     *  I2PTunnel quietly uses the I2P outproxies of the tunnel instead.
+     */
+    private static String outproxyWarning(OrchidController c) {
+        StringBuilder buf = new StringBuilder(1024);
+        buf.append("<tr><td class=\"notice\" id=\"outproxywarning\"><b>Not using Tor yet.</b> ");
+        if (c == null || c.getState() == ClientAppState.STARTING)
+            buf.append("I2PTunnel uses Orchid once it has bootstrapped. ");
+        else if (c.isOtherRegistered())
+            buf.append("Another outproxy plugin is registered with the router, and I2PTunnel uses that one. ");
+        else
+            buf.append("Orchid is not running. ");
+        buf.append("Until then, client tunnels with <i>Use Outproxy Plugin</i> reach the clearnet " +
+                   "through the outproxies configured for them, which are I2P outproxies, not Tor, " +
+                   "or fail if they have none. To use Tor only, clear <i>Outproxies</i> and <i>SSL Outproxies</i> " +
+                   "of those tunnels in the <a href=\"/i2ptunnelmgr/\">Hidden Services Manager</a>.");
+        buf.append("</td></tr>\n");
+        return buf.toString();
     }
 
     /**

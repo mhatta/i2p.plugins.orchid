@@ -86,7 +86,22 @@ so the first time). The console gets a link, **Orchid**, to its page,
 The plugin is then used by every HTTP, CONNECT and SOCKS client tunnel
 that has **Use Outproxy Plugin** checked in the Hidden Services Manager
 (the default), for every host that is not an I2P one. It takes
-precedence over the outproxies listed for the tunnel.
+precedence over the outproxies listed for the tunnel, but only while it
+is registered.
+
+### Using Tor only
+
+While Orchid is not registered (while it bootstraps, after it is
+stopped, or if it fails to start), I2PTunnel does not wait for it: it
+quietly sends clearnet requests to the outproxies listed for the
+tunnel, which are I2P outproxies run by volunteers, not Tor. The stock
+HTTP proxy lists one. The plugin's page warns while this is so.
+
+To use Tor and nothing else, edit each client tunnel that uses the
+plugin in the **Hidden Services Manager** (`/i2ptunnelmgr/`), empty
+**Outproxies** and **SSL Outproxies**, and save. Clearnet requests then
+fail with an error page while Orchid is not registered, instead of
+going elsewhere.
 
 ### Checking that it works
 
