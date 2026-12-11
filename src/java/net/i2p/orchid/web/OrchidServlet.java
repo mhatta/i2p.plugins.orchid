@@ -10,6 +10,7 @@ import java.util.Set;
 
 import javax.servlet.ServletConfig;
 import javax.servlet.ServletException;
+import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
@@ -17,17 +18,24 @@ import com.subgraph.orchid.Tor;
 import com.subgraph.orchid.TorConfig;
 import com.subgraph.orchid.config.TorConfigProperties;
 
+import net.i2p.I2PAppContext;
 import net.i2p.app.ClientAppManager;
 import net.i2p.app.ClientAppState;
 import net.i2p.data.DataHelper;
 import net.i2p.orchid.OrchidController;
 import net.i2p.util.I2PAppThread;
+import net.i2p.util.Log;
 import net.i2p.util.Translate;
 
 /**
- *  From base in i2psnark
+ *  The plugin's console page, /orchid/, and the start and stop of Orchid
+ *  with the webapp.  GET only: the page changes nothing.
+ *  Its images, styles and scripts, under resources/, are served by the
+ *  router's Jetty.
  */
-public class OrchidServlet extends BasicServlet {
+public class OrchidServlet extends HttpServlet {
+    private final I2PAppContext _context;
+    private final Log _log;
     /** generally "/orchid" */
     private String _contextPath;
     /** generally "orchid" */
@@ -55,6 +63,8 @@ public class OrchidServlet extends BasicServlet {
  
     public OrchidServlet() {
         super();
+        _context = I2PAppContext.getGlobalContext();
+        _log = _context.logManager().getLog(OrchidServlet.class);
     }
 
     @Override
@@ -114,30 +124,10 @@ public class OrchidServlet extends BasicServlet {
     }
 
     /**
-     *  Handle what we can here, calling super.doGet() for the rest.
-     *  @since 0.8.3
+     *  The page.  POST, PUT and DELETE get 405 from HttpServlet.
      */
     @Override
-    public void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        doGetAndPost(request, response);
-    }
-
-    /**
-     *  Handle what we can here, calling super.doPost() for the rest.
-     *  @since Jetty 7
-     */
-    @Override
-    public void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        doGetAndPost(request, response);
-    }
-
-    /**
-     * Handle all here
-     */
-    private void doGetAndPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        String method = req.getMethod();
-        // this is the part after /orchid
-        String path = req.getServletPath();
+    public void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         resp.setHeader("X-Frame-Options", "SAMEORIGIN");
 
         req.setCharacterEncoding("UTF-8");
@@ -259,6 +249,11 @@ public class OrchidServlet extends BasicServlet {
         }
         buf.append("</table>\n");
         return buf.toString();
+    }
+
+    @Override
+    protected void doTrace(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
     }
 
     /** translate */

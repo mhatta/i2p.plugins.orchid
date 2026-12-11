@@ -9,6 +9,7 @@ Versions are the version of Orchid, then the revision of the plugin for it.
   - unreachable bridges are tried again with a backoff
   - internal addresses in an exit's answer to a name lookup are dropped
   - Orchid stops quietly, and releases everything when it fails to start
+- The console page answers GET only; drop the Jetty-derived `BasicServlet` (Apache-2.0), which the page no longer needed, and the stale `scripts/runtor`
 
 ## 3.2.0-1 — 2026-12
 
