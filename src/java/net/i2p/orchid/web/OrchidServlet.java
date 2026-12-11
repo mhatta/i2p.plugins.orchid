@@ -41,7 +41,10 @@ public class OrchidServlet extends HttpServlet {
     /** generally "orchid" */
     private String _contextName;
     private volatile OrchidController _manager;
-    private volatile boolean _isRunning;
+    /** false once destroyed; guarded by _startLock */
+    private boolean _isRunning;
+    /** so that Orchid is not started after destroy() */
+    private final Object _startLock = new Object();
     private static long _nonce;
     
     private static final String DEFAULT_NAME = "orchid";
@@ -74,7 +77,9 @@ public class OrchidServlet extends HttpServlet {
         _contextPath = cpath.isEmpty() ? "/" : cpath;
         _contextName = cpath.isEmpty() ? DEFAULT_NAME : cpath.substring(1).replace("/", "_");
         _nonce = _context.random().nextLong();
-        _isRunning = true;
+        synchronized (_startLock) {
+            _isRunning = true;
+        }
         (new Starter()).start();
     }
     
@@ -92,7 +97,6 @@ public class OrchidServlet extends HttpServlet {
             } catch (Throwable t) {
                 // class problems, old router version, ...
                 _log.error("Unable to start Orchid", t);
-                _isRunning = false;
             }
         }
 
@@ -100,26 +104,35 @@ public class OrchidServlet extends HttpServlet {
             File f = new File(_context.getConfigDir(), "plugins");
             f = new File(f, _contextName);
             String[] args = new String[] { f.toString() };
-            while (_isRunning) {
-                ClientAppManager cam = _context.clientAppManager();
-                if (cam != null) {
-                    _manager = new OrchidController(_context, cam, args);
-                    _manager.startup();
-                    break;
-                } else {
-                    try {
-                        Thread.sleep(10*1000);
-                    } catch (InterruptedException ie) {}
+            while (true) {
+                synchronized (_startLock) {
+                    if (!_isRunning)
+                        return;
+                    ClientAppManager cam = _context.clientAppManager();
+                    if (cam != null) {
+                        // destroy() waits for this, then stops it
+                        OrchidController c = new OrchidController(_context, cam, args);
+                        _manager = c;
+                        c.startup();
+                        return;
+                    }
                 }
+                try {
+                    Thread.sleep(10*1000);
+                } catch (InterruptedException ie) {}
             }
         }
     }
 
     @Override
     public void destroy() {
-        _isRunning = false;
-        if (_manager != null)
-            _manager.shutdown();
+        OrchidController c;
+        synchronized (_startLock) {
+            _isRunning = false;
+            c = _manager;
+        }
+        if (c != null)
+            c.shutdown();
         super.destroy();
     }
 
@@ -163,15 +176,16 @@ public class OrchidServlet extends HttpServlet {
             out.write("Not initialized");
         }
         out.write("</td><td align=\"center\">");
-        ClientAppManager cam = _context.clientAppManager();
-        if (c != null && cam != null) {
-            if (cam.getRegisteredApp("outproxy") != null) {
-                out.write("<span id=\"registered\">Yes</span>");
-            } else {
-                out.write("<span id=\"starting\">In progress...</span>");
-            }
+        if (c == null) {
+            out.write("<span id=\"notregistered\">No</span>");
+        } else if (c.isRegistered()) {
+            out.write("<span id=\"registered\">Yes</span>");
+        } else if (c.isOtherRegistered()) {
+            out.write("<span id=\"notregistered\" title=\"I2PTunnel uses the other one\">No: another outproxy is registered</span>");
+        } else if (c.getState() == ClientAppState.STARTING) {
+            out.write("<span id=\"starting\">In progress...</span>");
         } else {
-            out.write("<span id=\"notregistered\" title=\"Not registered, no client manager\">Not registered, no client manager</span>");
+            out.write("<span id=\"notregistered\">No</span>");
         }
         out.write("</td>" +
                   "<td  align=\"center\">" +

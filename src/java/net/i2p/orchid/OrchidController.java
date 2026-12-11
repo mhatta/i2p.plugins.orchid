@@ -88,12 +88,42 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             _log.info(message + ' ' + percent + '%');
     }
 
-    public void initializationCompleted() {
+    /**
+     *  From Orchid, once bootstrapped: register as the router's outproxy.
+     *  Ignored if the plugin was stopped meanwhile.
+     */
+    public synchronized void initializationCompleted() {
+        if (_state != STARTING) {
+            if (_log.shouldLog(Log.INFO))
+                _log.info("Orchid bootstrapped in state " + _state + ", not registering");
+            return;
+        }
         changeState(RUNNING);
-        if (_mgr != null)
-            _mgr.register(this);
+        if (_mgr != null && !_mgr.register(this)) {
+            // another outproxy plugin; I2PTunnel uses that one
+            _log.error("Another outproxy is registered with the router: I2PTunnel will not use Orchid");
+            return;
+        }
         if (_log.shouldLog(Log.INFO))
             _log.info("Orchid plugin ready");
+    }
+
+    /**
+     *  Whether this is the outproxy that I2PTunnel uses:
+     *  running, and registered under the outproxy name.
+     */
+    public boolean isRegistered() {
+        return _mgr != null && _mgr.getRegisteredApp(REGISTERED_NAME) == this;
+    }
+
+    /**
+     *  Whether another app is registered under the outproxy name.
+     */
+    public boolean isOtherRegistered() {
+        if (_mgr == null)
+            return false;
+        ClientApp app = _mgr.getRegisteredApp(REGISTERED_NAME);
+        return app != null && app != this;
     }
 
     /**
@@ -189,26 +219,37 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     }
 
     /**
-     *  Stop everything
+     *  Stop everything.
+     *
+     *  Orchid is closed outside the lock, so that its threads, which
+     *  may be calling initializationCompleted(), are not held up while
+     *  close() waits for them.
      */
-    public synchronized void shutdown() {
-        if (_state != STARTING && _state != RUNNING)
-            return;
-        changeState(STOPPING);
-        if (_log.shouldLog(Log.INFO))
-            _log.info("Stopping Orchid plugin...");
-        if (_mgr != null)
-            _mgr.unregister(this);
-        if (_client != null) {
-            // stops Orchid and waits a few seconds for its threads,
-            // so that their last messages still go to the router log
-            _client.close();
+    public void shutdown() {
+        TorClient client;
+        OrchidLogHandler logger;
+        synchronized (this) {
+            if (_state != STARTING && _state != RUNNING)
+                return;
+            changeState(STOPPING);
+            if (_log.shouldLog(Log.INFO))
+                _log.info("Stopping Orchid plugin...");
+            // only if registered as this app
+            if (_mgr != null)
+                _mgr.unregister(this);
+            client = _client;
+            logger = _logger;
             _client = null;
-        }
-        if (_logger != null) {
-            _logger.close();
             _logger = null;
         }
+        if (client != null) {
+            client.removeInitializationListener(this);
+            // stops Orchid and waits a few seconds for its threads,
+            // so that their last messages still go to the router log
+            client.close();
+        }
+        if (logger != null)
+            logger.close();
         changeState(STOPPED);
         if (_log.shouldLog(Log.INFO))
             _log.info("Orchid plugin stopped");
