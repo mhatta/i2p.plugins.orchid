@@ -29,6 +29,7 @@ import net.i2p.I2PAppContext;
 import net.i2p.app.*;
 import static net.i2p.app.ClientAppState.*;
 import net.i2p.util.Log;
+import net.i2p.util.SimpleTimer2;
 
 /**
  * This handles the starting and stopping of Orchid itself.
@@ -50,6 +51,8 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     private final File _configFile;
     private TorClient _client;
     private OrchidLogHandler _logger;
+    /** tries again to register while another outproxy is registered; guarded by this */
+    private RegisterRetry _retry;
     /** what loadConfig() skipped in orchid.config, for the console */
     private volatile List<String> _configProblems = Collections.emptyList();
 
@@ -62,6 +65,8 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     private static final String DEST_KEY_PREFIX = "i2p-outproxy:";
     /** start of Orchid's message when all its isolation groups are busy */
     private static final String TOO_MANY_GROUPS = "Too many isolated streams";
+    /** how often to try again to register as the outproxy */
+    static long REGISTER_RETRY_MS = 60*1000;
 
     /** the console's query parameter that shows the destinations of streams */
     public static final String PARAM_DESTINATIONS = "destinations";
@@ -107,13 +112,81 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             return;
         }
         changeState(RUNNING);
-        if (_mgr != null && !_mgr.register(this)) {
-            // another outproxy plugin; I2PTunnel uses that one
-            _log.error("Another outproxy is registered with the router: I2PTunnel will not use Orchid");
+        if (_mgr != null && !register()) {
+            _log.error("Another outproxy is registered with the router: I2PTunnel will not use Orchid until it leaves");
+            _retry = new RegisterRetry();
+            _retry.schedule(REGISTER_RETRY_MS);
             return;
         }
         if (_log.shouldLog(Log.INFO))
             _log.info("Orchid plugin ready");
+    }
+
+    /**
+     *  Register as the outproxy.  An earlier instance of this plugin that
+     *  is still registered (left behind when the plugin was updated or its
+     *  webapp restarted, in another class loader) is stopped and replaced:
+     *  it is not the one the user has now.
+     *
+     *  @return success
+     */
+    private synchronized boolean register() {
+        if (_mgr.register(this))
+            return true;
+        ClientApp other = _mgr.getRegisteredApp(REGISTERED_NAME);
+        if (other == this)
+            return true;
+        if (other == null)
+            // it left meanwhile
+            return _mgr.register(this);
+        if (!other.getClass().getName().equals(OrchidController.class.getName()))
+            return false;
+        _log.warn("Replacing an earlier instance of the Orchid plugin, in state " + other.getState());
+        try {
+            // unregisters it and closes its Tor client
+            other.shutdown(null);
+        } catch (Throwable t) {
+            _log.warn("Error stopping the earlier instance of the Orchid plugin", t);
+        }
+        _mgr.unregister(other);
+        return _mgr.register(this);
+    }
+
+    /**
+     *  While RUNNING and not registered, because another outproxy was:
+     *  try again, until it has left.
+     */
+    private class RegisterRetry extends SimpleTimer2.TimedEvent {
+        public RegisterRetry() {
+            super(_context.simpleTimer2());
+        }
+
+        public void timeReached() {
+            synchronized (OrchidController.this) {
+                if (_retry != this || OrchidController.this._state != RUNNING)
+                    return;
+                if (isRegistered() || register()) {
+                    _retry = null;
+                    if (_log.shouldLog(Log.INFO))
+                        _log.info("Orchid plugin registered as the outproxy");
+                } else {
+                    schedule(REGISTER_RETRY_MS);
+                }
+            }
+        }
+    }
+
+    /**
+     *  The class of the app registered as the outproxy, if not this one,
+     *  for the console; null if none.
+     */
+    public String getOtherRegisteredClass() {
+        if (_mgr == null)
+            return null;
+        ClientApp app = _mgr.getRegisteredApp(REGISTERED_NAME);
+        if (app == null || app == this)
+            return null;
+        return app.getClass().getName();
     }
 
     /**
@@ -242,6 +315,10 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             changeState(STOPPING);
             if (_log.shouldLog(Log.INFO))
                 _log.info("Stopping Orchid plugin...");
+            if (_retry != null) {
+                _retry.cancel();
+                _retry = null;
+            }
             // only if registered as this app
             if (_mgr != null)
                 _mgr.unregister(this);

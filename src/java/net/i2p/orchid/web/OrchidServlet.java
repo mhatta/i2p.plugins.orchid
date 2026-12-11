@@ -228,17 +228,21 @@ public class OrchidServlet extends HttpServlet {
         buf.append("<tr><td class=\"notice\" id=\"outproxywarning\"><b>Not using Tor yet.</b> ");
         if (c == null || c.getState() == ClientAppState.STARTING)
             buf.append("I2PTunnel uses Orchid once it has bootstrapped. ");
-        else if (c.isOtherRegistered())
-            buf.append("Another outproxy plugin is registered with the router, and I2PTunnel uses that one. ");
-        else if (c.getState() == ClientAppState.RUNNING)
+        else if (c.isOtherRegistered()) {
+            String other = c.getOtherRegisteredClass();
+            buf.append("Another outproxy plugin is registered with the router");
+            if (other != null)
+                buf.append(" (<code>").append(DataHelper.escapeHTML(other)).append("</code>)");
+            buf.append(", and I2PTunnel uses that one. Orchid tries again every minute. ");
+        } else if (c.getState() == ClientAppState.RUNNING)
             // another outproxy was registered when Orchid bootstrapped, and has left since
-            buf.append("Orchid runs, but could not register as the outproxy when it started: stop and start the plugin. ");
+            buf.append("Orchid runs, and registers as the outproxy within a minute. ");
         else
             buf.append("Orchid is not running. ");
         buf.append("Until then, client tunnels with <i>Use Outproxy Plugin</i> reach the clearnet " +
                    "through the outproxies configured for them, which are I2P outproxies, not Tor, " +
                    "or fail if they have none. To use Tor only, clear <i>Outproxies</i> and <i>SSL Outproxies</i> " +
-                   "of those tunnels in the <a href=\"/i2ptunnelmgr/\">Hidden Services Manager</a>.");
+                   "of those tunnels in the <a href=\"/i2ptunnelmgr\">Hidden Services Manager</a>.");
         buf.append("</td></tr>\n");
         return buf.toString();
     }

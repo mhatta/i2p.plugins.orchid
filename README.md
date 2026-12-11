@@ -109,7 +109,7 @@ tunnel, which are I2P outproxies run by volunteers, not Tor. The stock
 HTTP proxy lists one. The plugin's page warns while this is so.
 
 To use Tor and nothing else, edit each client tunnel that uses the
-plugin in the **Hidden Services Manager** (`/i2ptunnelmgr/`), empty
+plugin in the **Hidden Services Manager** (`/i2ptunnelmgr`), empty
 **Outproxies** and **SSL Outproxies**, and save. Clearnet requests then
 fail with an error page while Orchid is not registered, instead of
 going elsewhere.
