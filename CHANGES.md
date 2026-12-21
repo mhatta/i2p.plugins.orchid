@@ -2,6 +2,10 @@
 
 Versions are the version of Orchid, then the revision of the plugin for it.
 
+## 3.3.0-2 — unreleased
+
+- Signed by `orchid@mail.i2p`, a key used for Orchid only, instead of `mhatta@mail.i2p`. Put `orchid_at_mail.i2p.crt` in `certificates/plugin/`, remove the old plugin, then install this one.
+
 ## 3.3.0-1 — 2026-12
 
 - Use Orchid 3.3.0:

@@ -46,11 +46,11 @@ unmodified.
 
 ## Installing
 
-The plugin is signed by `mhatta@mail.i2p`, whose su3 certificate does
+The plugin is signed by `orchid@mail.i2p`, whose su3 certificate does
 not come with I2P. A router refuses to install an su3 plugin from a
 signer it does not know, so first:
 
-1. Download the certificate `mhatta_at_mail.i2p.crt` from the
+1. Download the certificate `orchid_at_mail.i2p.crt` from the
    [latest release](https://github.com/mhatta/i2p.plugins.orchid/releases/latest).
 2. Check its fingerprint. Whoever could replace the plugin on GitHub
    could replace the certificate too, so compare it with the fingerprint
@@ -58,9 +58,9 @@ signer it does not know, so first:
    release (`git tag -v <tag>`) and on <https://www.mhatta.org/>.
 
    ```sh
-   keytool -printcert -file mhatta_at_mail.i2p.crt | grep SHA256:
+   keytool -printcert -file orchid_at_mail.i2p.crt | grep SHA256:
    # or
-   openssl x509 -in mhatta_at_mail.i2p.crt -noout -fingerprint -sha256
+   openssl x509 -in orchid_at_mail.i2p.crt -noout -fingerprint -sha256
    ```
 
 3. Put it in `certificates/plugin/` under the router's configuration
@@ -76,6 +76,15 @@ signer it does not know, so first:
 4. Install `orchid.su3` in the router console under
    **Config → Plugins → Plugin Installation** (from its URL or from
    the file).
+
+### Upgrading from 3.3.0-1 or earlier
+
+From 3.3.0-2 the plugin is signed by `orchid@mail.i2p`, a key of its own,
+instead of `mhatta@mail.i2p`. A router refuses to update a plugin to one
+signed by someone else, so put `orchid_at_mail.i2p.crt` in place as
+above, remove the old plugin (**Config → Plugins → Delete**), then
+install this one. Removing the plugin also removes `orchid.config`: keep
+a copy if you changed it, and put it back after installing.
 
 ### Upgrading from 1.2.2-0.6 or earlier
 
@@ -218,12 +227,12 @@ The plugin's page counts the bridge lines but does not show them.
 
 ## Troubleshooting
 
-- **Install failed: "unknown signer: mhatta@mail.i2p"**: the router
-  has no certificate for the signer. Put `mhatta_at_mail.i2p.crt` in
+- **Install failed: "unknown signer: orchid@mail.i2p"**: the router
+  has no certificate for the signer. Put `orchid_at_mail.i2p.crt` in
   `certificates/plugin/` under the router's configuration directory
   (see [Installing](#installing)).
 - **Install failed: "bad signature"**: the router has a certificate
-  named `mhatta_at_mail.i2p.crt`, but not the one for the key that
+  named `orchid_at_mail.i2p.crt`, but not the one for the key that
   signed the plugin. Most often it is an old copy in the installation
   directory, such as `/usr/share/i2p/certificates/plugin/` for the
   Debian/Ubuntu package, which the router reads *before* the
@@ -233,7 +242,7 @@ The plugin's page counts the bridge lines but does not show them.
 
   ```sh
   java -cp /path/to/i2p/lib/i2p.jar net.i2p.crypto.SU3File verifysig \
-      -k mhatta_at_mail.i2p.crt orchid.su3
+      -k orchid_at_mail.i2p.crt orchid.su3
   ```
 
 - Orchid's messages are in the router log (**Logs** in the console),
@@ -282,8 +291,8 @@ key once, from a terminal (it asks for the password of the new key):
 ```sh
 mkdir -p ~/.i2p-plugin-keys && chmod 700 ~/.i2p-plugin-keys
 java -cp /path/to/i2p.jar net.i2p.crypto.SU3File keygen -t RSA_SHA512_4096 \
-    ~/.i2p-plugin-keys/mhatta_at_mail.i2p.crt \
-    ~/.i2p-plugin-keys/mhatta_at_mail.i2p.ks mhatta@mail.i2p
+    ~/.i2p-plugin-keys/orchid_at_mail.i2p.crt \
+    ~/.i2p-plugin-keys/orchid_at_mail.i2p.ks orchid@mail.i2p
 ```
 
 The keystore has a password of its own: `changeit`, unless the key was
@@ -292,7 +301,7 @@ keystore password empty if it is the default. (`SU3File` takes the
 keystore password on its command line, where other local users can see
 it while it signs.)
 
-`ant plugin` also puts the certificate, `mhatta_at_mail.i2p.crt`, and
+`ant plugin` also puts the certificate, `orchid_at_mail.i2p.crt`, and
 `SHA256SUMS` of the su3 files and the certificate next to the su3 files,
 and prints the certificate's fingerprint. Publish all four with each
 release; routers need the certificate to install the plugin. Publish
