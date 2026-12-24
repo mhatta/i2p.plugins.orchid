@@ -53,6 +53,10 @@ class StatusRenderer {
     private final boolean _safeLogging;
     /** the user asked for the destinations */
     private final boolean _askedForDestinations;
+    /** seconds the local clock is ahead of the relays', or null if not known yet */
+    private final Long _clockSkew;
+    /** Tor needs the clock right to within about an hour */
+    private static final long CLOCK_SKEW_WARN = 60*60;
 
     /**
      *  Takes the snapshots at once.
@@ -65,13 +69,18 @@ class StatusRenderer {
         this(client.getBootstrapPercent(), client.getBootstrapMessage(), client.isDormant(),
              client.getTrafficInfo(), client.getCircuits(), client.getEntryGuards(),
              client.getConfig().getUseBridges(), client.getConfig().getSafeLogging(),
-             askedForDestinations);
+             askedForDestinations, skew(client));
+    }
+
+    private static Long skew(TorClient client) {
+        java.util.OptionalLong s = client.getClockSkew();
+        return s.isPresent() ? Long.valueOf(s.getAsLong()) : null;
     }
 
     /** for tests */
     StatusRenderer(int bootstrapPercent, String bootstrapMessage, boolean dormant, TrafficInfo traffic,
                    List<CircuitInfo> circuits, List<GuardInfo> guards, boolean usesBridges,
-                   boolean safeLogging, boolean askedForDestinations) {
+                   boolean safeLogging, boolean askedForDestinations, Long clockSkew) {
         _bootstrapPercent = bootstrapPercent;
         _bootstrapMessage = bootstrapMessage;
         _dormant = dormant;
@@ -81,6 +90,7 @@ class StatusRenderer {
         _usesBridges = usesBridges;
         _safeLogging = safeLogging;
         _askedForDestinations = askedForDestinations;
+        _clockSkew = clockSkew;
     }
 
     private boolean showDestinations() {
@@ -128,11 +138,31 @@ class StatusRenderer {
            .append(size(traffic.getStreamBytesRead()))
            .append("</td><td title=\"").append(size(traffic.getBytesWritten())).append(" on all connections to relays\">")
            .append(size(traffic.getStreamBytesWritten()))
-           .append("</td></tr>\n</table>\n");
+           .append("</td></tr>\n");
+        Long skew = _clockSkew;
+        if (skew != null && Math.abs(skew.longValue()) > CLOCK_SKEW_WARN) {
+            long s = skew.longValue();
+            buf.append("<tr><td class=\"notice\" colspan=\"4\" id=\"clockskew\"><b>The clock of this computer seems ")
+               .append(DataHelper.formatDuration(Math.abs(s) * 1000)).append(s > 0 ? " ahead of" : " behind")
+               .append(" the relays'.</b> Tor needs it right to within about an hour: set it right, or the consensus may be refused " +
+                       "and obfs4 bridges fail.</td></tr>\n");
+        }
+        buf.append("</table>\n");
     }
 
     private void renderCircuits(StringBuilder buf) {
-        List<CircuitInfo> circuits = _circuits;
+        // The other legs of conflux sets are circuits of their own as well:
+        // shown under their set only.
+        java.util.Set<String> legs = new java.util.HashSet<String>();
+        for (CircuitInfo ci : _circuits) {
+            for (List<RelayInfo> leg : ci.getConfluxLegs())
+                legs.add(pathKey(leg));
+        }
+        List<CircuitInfo> circuits = new java.util.ArrayList<CircuitInfo>(_circuits.size());
+        for (CircuitInfo ci : _circuits) {
+            if (ci.isConflux() || ci.getStreamCount() > 0 || !legs.contains(pathKey(ci.getPath())))
+                circuits.add(ci);
+        }
         buf.append("<table id=\"circuitmon\" width=\"100%\">\n<tr><th colspan=\"4\" align=\"left\">Circuit Monitor");
         buf.append(" <span class=\"circuitcount\">").append(circuits.size()).append("</span>");
         if (_safeLogging) {
@@ -168,11 +198,31 @@ class StatusRenderer {
                 first = false;
             }
             buf.append("</span></td></tr>\n");
+            // the other circuits of a conflux set, to the same exit
+            for (List<RelayInfo> leg : ci.getConfluxLegs()) {
+                buf.append("<tr class=\"conflux\"><td></td><td colspan=\"2\"><span title=\"Another circuit of the conflux set, to the same exit: the cells of the streams go over both\">Conflux leg</span></td><td><span class=\"circuitcontainer\">");
+                boolean firstHop = true;
+                for (RelayInfo r : leg) {
+                    if (!firstHop)
+                        buf.append(" <span class=\"hidden\">-&gt; </span>");
+                    renderRelay(buf, r, !firstHop, firstHop && _usesBridges);
+                    firstHop = false;
+                }
+                buf.append("</span></td></tr>\n");
+            }
             for (StreamInfo si : ci.getStreams()) {
                 renderStream(buf, si, showDestinations());
             }
         }
         buf.append("</table>\n");
+    }
+
+    /** the fingerprints of a path, to tell one circuit from another */
+    private static String pathKey(List<RelayInfo> path) {
+        StringBuilder buf = new StringBuilder(path.size() * 41);
+        for (RelayInfo r : path)
+            buf.append(r.getFingerprint()).append(',');
+        return buf.toString();
     }
 
     private static void renderPurpose(StringBuilder buf, CircuitInfo.Purpose purpose) {
@@ -228,6 +278,8 @@ class StatusRenderer {
         int streams = ci.getStreamCount();
         if (streams > 0)
             buf.append(" <span class=\"nowrap\">(").append(streams).append(streams == 1 ? " stream" : " streams").append(")</span>");
+        if (ci.isConflux())
+            buf.append(" <span class=\"nowrap\" title=\"Its streams go over a conflux set of linked circuits to the same exit\">conflux</span>");
         if (ci.isIsolated())
             buf.append(" <span class=\"nowrap\" title=\"Used for one destination host (IsolateDestAddr) or one isolation key only\">isolated</span>");
     }
