@@ -53,6 +53,13 @@ public class OrchidServlet extends HttpServlet {
     private static final String FOOTER = "</div>\n<span id=\"endOfPage\" data-iframe-height></span>\n</body>\n</html>";
     private static final String BUNDLE = "net.i2p.orchid.messages";
     private static final String RESOURCES = "/orchid/resources/";
+    /**
+     *  Styles may be inline (style attributes, the noscript block); scripts
+     *  may not.  Images are the plugin's and the console's flags.
+     */
+    private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+                                      "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
+                                      "form-action 'none'; frame-ancestors 'self'";
     private static final String TOR_MANUAL = "https://gitlab.torproject.org/tpo/core/tor/-/blob/main/doc/man/tor.1.txt";
 
     /**
@@ -147,6 +154,9 @@ public class OrchidServlet extends HttpServlet {
         resp.setHeader("Cache-Control", "no-store");
         resp.setHeader("Referrer-Policy", "no-referrer");
         resp.setHeader("X-Content-Type-Options", "nosniff");
+        // scripts only from the plugin's own files; the page has no inline
+        // script and no form, and is not to be framed by other sites
+        resp.setHeader("Content-Security-Policy", CSP);
         boolean askedForDestinations = "1".equals(req.getParameter(OrchidController.PARAM_DESTINATIONS));
 
         req.setCharacterEncoding("UTF-8");
@@ -157,14 +167,13 @@ public class OrchidServlet extends HttpServlet {
         out.write(DOCTYPE + "<html>\n<head>\n<meta charset=\"utf-8\">\n<title>");
         out.write(_t("Orchid Tor Client"));
         out.write("</title>\n");
-        out.write("<meta http-equiv=\"Content-Security-Policy\" content=\"script-src \'self\' \'unsafe-inline\';\">\n");
         out.write("<link rel=\"icon\" href=\"" + RESOURCES + "images/favicon.png\">\n");
         out.write("<link href=\"" + RESOURCES + "orchid.css\" rel=\"stylesheet\" type=\"text/css\">\n");
         out.write("<noscript><style>.script, #expand, #collapse {display: none !important;} " +
                    "#configuration {display: table !important;} *::selection {color: #fff; background: #77f;}" +
                    ".node:active {cursor: text;}</style></noscript>\n");
         out.write("</head>\n");
-        out.write("<body id=\"orchid\" onload=\"hideConfig();\">\n<div id=\"container\">\n<table id=\"main\" width=\"100%\">\n" +
+        out.write("<body id=\"orchid\">\n<div id=\"container\">\n<table id=\"main\" width=\"100%\">\n" +
                   "<thead><tr><th id=\"title\" align=\"left\">Orchid Tor Client</th></tr></thead>\n");
         out.write("<tbody>\n<tr><td>\n<hr>\n<table id=\"status\" width=\"100%\">\n<tr class=\"subtitle\">" +
                   "<th width=\"33%\">Status</th><th width=\"34%\">Registered with I2P</th><th width=\"33%\">Orchid Version</th></tr>\n");
@@ -208,8 +217,8 @@ public class OrchidServlet extends HttpServlet {
             out.write("</td></tr>\n<!-- end Circuit Status -->\n");
             TorConfig tc = c.getConfig();
             out.write("<tr id=\"configsection\"><td>\n<hr>\n<div id=\"configtitle\"><b>Configuration Parameters</b>&nbsp;\n" +
-                          "<a class=\"script\" id=\"expand\" href=\"#\" onclick=\"clean();expand();\"><img alt=\"Expand\" src=\"/orchid/resources/images/expand.png\" title=\"Expand\"></a>\n" +
-                          "<a class=\"script\" id=\"collapse\" href=\"#\" onclick=\"clean();collapse();\"><img alt=\"Collapse\" src=\"/orchid/resources/images/collapse.png\" title=\"Collapse\"></a></div>\n");
+                          "<a class=\"script\" id=\"expand\" href=\"#\"><img alt=\"Expand\" src=\"/orchid/resources/images/expand.png\" title=\"Expand\"></a>\n" +
+                          "<a class=\"script\" id=\"collapse\" href=\"#\"><img alt=\"Collapse\" src=\"/orchid/resources/images/collapse.png\" title=\"Collapse\"></a></div>\n");
             out.write(getHTMLConfig(tc, c));
             out.write("</td></tr>\n");
         }

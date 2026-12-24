@@ -13,6 +13,7 @@ Versions are the version of Orchid, then the revision of the plugin for it.
 - Ship orchid-pow 3.5.0 (LGPL-3.0, from Maven Central, checked against its SHA-256), so that onion services that ask for proof of work can be reached
 - Console: circuits whose streams go over a conflux set say so, with the other legs of the set below them; a warning when the computer's clock is more than an hour from the relays'
 - `PluginIsolationFallback=0` in `orchid.config` refuses a connection at the limit of isolation groups instead of using the shared circuits; the console counts the connections that used them
+- Console: no inline JavaScript; the page is sent with a `Content-Security-Policy` header that allows scripts from the plugin's files only, no plugins, no forms and no framing by other sites
 - The isolation limit is recognised by Orchid's `IsolationLimitException`, no longer by the text of the message
 - `orchid.config`: the options of Orchid 3.5.0 (proof of work, conflux, IPv4 and IPv6)
 
