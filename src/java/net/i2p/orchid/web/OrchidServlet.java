@@ -210,7 +210,7 @@ public class OrchidServlet extends HttpServlet {
             out.write("<tr id=\"configsection\"><td>\n<hr>\n<div id=\"configtitle\"><b>Configuration Parameters</b>&nbsp;\n" +
                           "<a class=\"script\" id=\"expand\" href=\"#\" onclick=\"clean();expand();\"><img alt=\"Expand\" src=\"/orchid/resources/images/expand.png\" title=\"Expand\"></a>\n" +
                           "<a class=\"script\" id=\"collapse\" href=\"#\" onclick=\"clean();collapse();\"><img alt=\"Collapse\" src=\"/orchid/resources/images/collapse.png\" title=\"Collapse\"></a></div>\n");
-            out.write(getHTMLConfig(tc, c.getConfigFile(), c.getConfigProblems()));
+            out.write(getHTMLConfig(tc, c));
             out.write("</td></tr>\n");
         }
         out.write("</tbody>\n</table>\n");
@@ -252,7 +252,9 @@ public class OrchidServlet extends HttpServlet {
      *  Values that differ from Orchid's defaults are marked; secrets
      *  (bridge lines) are not shown.
      */
-    private static String getHTMLConfig(TorConfig tc, File configFile, List<String> problems) {
+    private static String getHTMLConfig(TorConfig tc, OrchidController c) {
+        File configFile = c.getConfigFile();
+        List<String> problems = c.getConfigProblems();
         StringBuilder buf = new StringBuilder(8192);
         buf.append("<hr>\n<table id=\"configuration\" width=\"100%\">\n");
         buf.append("<tr><td class=\"notice\" colspan=\"3\">");
@@ -269,6 +271,17 @@ public class OrchidServlet extends HttpServlet {
             buf.append("</ul></td></tr>\n");
         }
         buf.append("<tr><th align=\"left\">Option</th><th align=\"left\">Value <i>(default)</i></th><th align=\"left\" width=\"50%\">Notes</th></tr>\n");
+        // the plugin's own option, first
+        boolean fallback = c.getIsolationFallback();
+        buf.append("<tr><td>").append(OrchidController.OPT_ISOLATION_FALLBACK).append("</td><td>")
+           .append(fallback ? "<code>1</code>" : "<b><code>0</code></b> <span class=\"nowrap\"><i>(1)</i></span>")
+           .append("</td><td>The plugin's own option. When every one of Orchid's isolation groups carries streams " +
+                   "(a page loading from many hosts at once): 1 uses the shared circuits for the next host, " +
+                   "0 refuses the connection, so that no two hosts share a circuit.");
+        long shared = c.getUnisolatedCount();
+        if (shared > 0)
+            buf.append(" <b>").append(shared).append(shared == 1 ? " connection" : " connections").append(" went over shared circuits since the start.</b>");
+        buf.append("</td></tr>\n");
         for (TorConfigProperties.Option o : TorConfigProperties.getOptions()) {
             if (HIDDEN_OPTIONS.contains(o.getName()))
                 continue;

@@ -68,6 +68,15 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     /** how often to try again to register as the outproxy */
     static long REGISTER_RETRY_MS = 60*1000;
 
+    /**
+     *  The plugin's own option in orchid.config, not Orchid's: what to do
+     *  when every isolation group of Orchid carries streams.  1 (the
+     *  default): use the shared circuits; 0: refuse the connection.
+     */
+    public static final String OPT_ISOLATION_FALLBACK = "PluginIsolationFallback";
+    private volatile boolean _isolationFallback = true;
+    private final java.util.concurrent.atomic.AtomicLong _unisolated = new java.util.concurrent.atomic.AtomicLong();
+
     /** the console's query parameter that shows the destinations of streams */
     public static final String PARAM_DESTINATIONS = "destinations";
     /** the query of the console page that shows them */
@@ -386,6 +395,12 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             // since Orchid 3.4.0, the refusal has a type of its own
             if (key == null || !(ce.getCause() instanceof IsolationLimitException))
                 throw ce;
+            if (!_isolationFallback) {
+                if (_log.shouldLog(Log.INFO))
+                    _log.info("Too many hosts at once to isolate each; refused, as " + OPT_ISOLATION_FALLBACK + "=0");
+                throw ce;
+            }
+            _unisolated.incrementAndGet();
             // All of Orchid's isolation groups carry streams (a page that
             // loads from many hosts at once): use the shared circuits
             // rather than fail.
@@ -477,11 +492,24 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
                 _log.warn("Error loading Orchid config file \n* Reason: " + ioe.getMessage());
             return;
         }
+        List<String> problems = new java.util.ArrayList<String>();
+        boolean fallback = true;
+        for (String name : p.stringPropertyNames()) {
+            if (!name.equalsIgnoreCase(OPT_ISOLATION_FALLBACK))
+                continue;
+            String v = p.getProperty(name);
+            p.remove(name);
+            if (v.equals("0"))
+                fallback = false;
+            else if (!v.equals("1"))
+                problems.add(OPT_ISOLATION_FALLBACK + ": not 0 or 1, left at 1");
+        }
+        _isolationFallback = fallback;
         if (log && _log.shouldLog(Log.INFO))
             _log.info("Loading " + p.size() + " Orchid configuration options");
         // unknown, obsolete and bad options are skipped and reported here;
         // bridge lines and passwords are not repeated in the messages
-        List<String> problems = TorConfigProperties.apply(tc, p);
+        problems.addAll(TorConfigProperties.apply(tc, p));
         _configProblems = Collections.unmodifiableList(problems);
         if (log) {
             for (String problem : problems) {
@@ -516,6 +544,16 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             }
         }
         return rv;
+    }
+
+    /** Whether the plugin uses shared circuits at the limit of isolation groups */
+    public boolean getIsolationFallback() {
+        return _isolationFallback;
+    }
+
+    /** How many connections went over shared circuits at the limit, since the start */
+    public long getUnisolatedCount() {
+        return _unisolated.get();
     }
 
     /**

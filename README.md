@@ -196,7 +196,9 @@ The plugin's page counts the bridge lines but does not show them.
 
 - **Isolation:** each destination host gets circuits of its own. When
   more than 64 hosts have streams open at once (a page that loads from
-  many hosts), the streams beyond that share circuits rather than fail.
+  many hosts), the streams beyond that share circuits rather than fail,
+  unless `PluginIsolationFallback=0` is set in `orchid.config`; the
+  plugin's page counts how many did.
 - **Not a browser:** Tor Browser also hides much of what a browser gives
   away (fingerprint, cookies, cache) and isolates by first-party site.
   The plugin only carries the traffic: use a browser profile meant for
