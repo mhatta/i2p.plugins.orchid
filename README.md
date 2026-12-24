@@ -89,6 +89,10 @@ above, remove the old plugin (**Config → Plugins → Delete**), then
 install this one. Removing the plugin also removes `orchid.config`: keep
 a copy if you changed it, and put it back after installing.
 
+The router goes on trusting `mhatta_at_mail.i2p.crt` for any plugin it
+is given: delete it from `certificates/plugin/` unless another plugin
+you use is signed by `mhatta@mail.i2p`.
+
 ### Upgrading from 1.2.2-0.6 or earlier
 
 Versions up to 1.2.2-0.6 were signed by `zzz-plugin@mail.i2p`. A router
