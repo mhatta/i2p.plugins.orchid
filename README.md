@@ -1,7 +1,7 @@
 # Orchid outproxy plugin for I2P
 
 [![Release](https://img.shields.io/github/v/release/mhatta/i2p.plugins.orchid?sort=semver)](https://github.com/mhatta/i2p.plugins.orchid/releases)
-[![Orchid](https://img.shields.io/badge/Orchid-3.3.0-7b5ea7)](https://github.com/mhatta/Orchid/releases/tag/v3.3.0)
+[![Orchid](https://img.shields.io/badge/Orchid-3.5.0-7b5ea7)](https://github.com/mhatta/Orchid/releases/tag/v3.5.0)
 [![I2P](https://img.shields.io/badge/I2P-2.11.0%2B-2c4a7e)](https://i2p.net/)
 [![Java](https://img.shields.io/badge/Java-17%2B-e76f00)](https://openjdk.org/)
 [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE.txt)
@@ -24,7 +24,8 @@ unmodified.
   tunnels send clearnet hosts to the plugin when "Use Outproxy Plugin"
   is on (the default).
 - **Current Tor:** v3 onion services, ntor-v3, congestion control,
-  current directory authorities and protocols (see
+  conflux, IPv6 to the first hop, current directory authorities and
+  protocols (see
   [Orchid](https://github.com/mhatta/Orchid) for the details).
 - **One host, one circuit:** each destination host gets circuits of its
   own (`IsolateDestAddr`, on by default), since I2PTunnel cannot isolate
@@ -79,7 +80,7 @@ signer it does not know, so first:
 
 ### Upgrading from 3.3.0-1 or earlier
 
-From 3.3.0-2 the plugin is signed by `orchid@mail.i2p`, a key of its own,
+From 3.5.0-1 the plugin is signed by `orchid@mail.i2p`, a key of its own,
 instead of `mhatta@mail.i2p`. A router refuses to update a plugin to one
 signed by someone else, so put `orchid_at_mail.i2p.crt` in place as
 above, remove the old plugin (**Config → Plugins → Delete**), then

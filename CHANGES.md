@@ -2,9 +2,16 @@
 
 Versions are the version of Orchid, then the revision of the plugin for it.
 
-## 3.3.0-2 — unreleased
+## 3.5.0-1 — unreleased
 
 - Signed by `orchid@mail.i2p`, a key used for Orchid only, instead of `mhatta@mail.i2p`. Put `orchid_at_mail.i2p.crt` in `certificates/plugin/`, remove the old plugin, then install this one.
+- Use Orchid 3.5.0:
+  - conflux: exit streams over two linked circuits to the same exit, when the consensus says so
+  - IPv6 to the first hop (`ClientUseIPv6`, `ClientPreferIPv6ORPort`)
+  - one rule for internal addresses: destinations of streams, answers of exits and IPv6 ORPorts of relays
+  - fixes for hangs and stuck streams when circuits close or exits end streams
+- The isolation limit is recognised by Orchid's `IsolationLimitException`, no longer by the text of the message
+- `orchid.config`: the options of Orchid 3.5.0 (proof of work, conflux, IPv4 and IPv6)
 
 ## 3.3.0-1 — 2026-12
 

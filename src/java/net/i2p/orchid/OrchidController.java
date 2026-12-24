@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 
+import com.subgraph.orchid.IsolationLimitException;
 import com.subgraph.orchid.TorClient;
 import com.subgraph.orchid.TorConfig;
 import com.subgraph.orchid.TorInitializationListener;
@@ -64,7 +65,6 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     /** isolation keys of destination hosts, for IsolateDestAddr */
     private static final String DEST_KEY_PREFIX = "i2p-outproxy:";
     /** start of Orchid's message when all its isolation groups are busy */
-    private static final String TOO_MANY_GROUPS = "Too many isolated streams";
     /** how often to try again to register as the outproxy */
     static long REGISTER_RETRY_MS = 60*1000;
 
@@ -383,15 +383,15 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         try {
             return client.getSocketFactory(key).createSocket(name, port);
         } catch (ConnectException ce) {
-            String msg = ce.getMessage();
-            if (key == null || msg == null || !msg.startsWith(TOO_MANY_GROUPS))
+            // since Orchid 3.4.0, the refusal has a type of its own
+            if (key == null || !(ce.getCause() instanceof IsolationLimitException))
                 throw ce;
             // All of Orchid's isolation groups carry streams (a page that
             // loads from many hosts at once): use the shared circuits
             // rather than fail.
             if (_log.shouldLog(Log.INFO))
                 _log.info("Too many hosts at once to isolate each; connecting without isolation");
-            return client.getSocketFactory(null).createSocket(name, port);
+            return client.getSocketFactory((String) null).createSocket(name, port);
         } catch (IOException ioe) {
             throw ioe;
         } catch (RuntimeException e) {
