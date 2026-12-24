@@ -9,6 +9,16 @@
     <property name="orchid.jar" location="lib/Orchid-${orchid.version}.jar" />
 
     <!--
+      orchid-pow, the solver of the proof of work that onion services under
+      attack ask for (Equi-X), from Maven Central.  LGPL-3.0, kept in a jar
+      of its own; Orchid finds it on the class path.
+    -->
+    <property name="orchid.pow.version" value="${orchid.version}" />
+    <property name="orchid.pow.sha256" value="1220e970824befd66767d36feedf99748eda2b05aac0ee7c1fb31f74d9ad903f" />
+    <property name="orchid.pow.url" value="https://repo1.maven.org/maven2/org/mhatta/orchid-pow/${orchid.pow.version}/orchid-pow-${orchid.pow.version}.jar" />
+    <property name="orchid.pow.jar" location="lib/orchid-pow-${orchid.pow.version}.jar" />
+
+    <!--
       I2P to build against: an installation, with -Di2p.install=/path/to/i2p
       (its lib/ holds i2p.jar and javax.servlet.jar), or else an i2p.i2p
       source tree, with -Di2pbase=/path/to/i2p.i2p (default ../i2p.i2p),
@@ -38,6 +48,12 @@
         </condition>
         <fail unless="orchid.jar.ok"
               message="${orchid.jar} does not have the SHA-256 checksum ${orchid.sha256}" />
+        <get src="${orchid.pow.url}" dest="${orchid.pow.jar}" skipexisting="true" />
+        <condition property="orchid.pow.jar.ok">
+            <checksum file="${orchid.pow.jar}" algorithm="SHA-256" property="${orchid.pow.sha256}" />
+        </condition>
+        <fail unless="orchid.pow.jar.ok"
+              message="${orchid.pow.jar} does not have the SHA-256 checksum ${orchid.pow.sha256}" />
     </target>
 
     <target name="check-i2p">
@@ -82,6 +98,15 @@
             <patternset includes="META-INF/LICENSE" />
         </unzip>
         <copy file="build/orchid-license/META-INF/LICENSE" tofile="plugin/licenses/LICENSE-Orchid.txt" overwrite="true" />
+
+        <!-- orchid-pow, and its licenses (LGPL-3.0, which is the GPL-3.0 with exceptions) -->
+        <copy file="${orchid.pow.jar}" tofile="plugin/lib/orchid-pow.jar" overwrite="true" />
+        <unzip src="${orchid.pow.jar}" dest="build/orchid-pow-license">
+            <patternset includes="META-INF/LICENSE META-INF/COPYING META-INF/COPYING.LESSER" />
+        </unzip>
+        <copy file="build/orchid-pow-license/META-INF/LICENSE" tofile="plugin/licenses/LICENSE-orchid-pow.txt" overwrite="true" />
+        <copy file="build/orchid-pow-license/META-INF/COPYING.LESSER" tofile="plugin/licenses/LGPL-3.0.txt" overwrite="true" />
+        <copy file="build/orchid-pow-license/META-INF/COPYING" tofile="plugin/licenses/GPL-3.0.txt" overwrite="true" />
 
         <!-- Tor's geoip database, if there is one -->
         <antcall target="geoip" />

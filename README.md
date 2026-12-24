@@ -36,6 +36,8 @@ unmodified.
   exit, never locally.
 - **Bridges:** plain bridges, and the obfs4 and webtunnel transports,
   built in: no pluggable transport program is needed.
+- **Onion services under attack:** the proof of work they may ask for
+  (Equi-X) is solved, with [orchid-pow](https://github.com/mhatta/Orchid/tree/v3.5.0/pow).
 - **Console page:** bootstrap and traffic, circuits with their relays and
   streams, entry guards, and the configuration with the options Orchid
   skipped.
@@ -225,6 +227,11 @@ The plugin's page counts the bridge lines but does not show them.
   be seen, use obfs4 or webtunnel [bridges](#bridges).
 - **Local only:** the outproxy is reachable only through the router's
   own client tunnels.
+- **Proof of work costs CPU:** an onion service under attack may ask for
+  a puzzle before it answers, and the router's computer solves it, up
+  to `onionServicePowMaxEffort` (10000, as Tor). A page that loads many
+  such services can keep a core busy for a while; set the option lower,
+  or to 0 to never solve one.
 
 ## Troubleshooting
 
@@ -271,8 +278,8 @@ enough for `build/i2p.jar` and `apps/jetty/jettylib/javax.servlet.jar`:
 ant -Di2pbase=/path/to/i2p.i2p
 ```
 
-The build downloads the Orchid release jar from GitHub and checks its
-SHA-256 checksum. It also takes Tor's geoip database from
+The build downloads the Orchid release jar from GitHub, and the
+orchid-pow jar from Maven Central, and checks their SHA-256 checksums. It also takes Tor's geoip database from
 `/usr/share/tor/geoip` (`apt install tor-geoipdb`), or the file named by
 `geoip.file`; see [geoip/README.txt](geoip/README.txt).
 
@@ -327,5 +334,10 @@ See [CHANGES.md](CHANGES.md) for every version.
 The plugin is under the 3-clause BSD license, as I2P; see
 [LICENSE.txt](LICENSE.txt). Orchid is under the 3-clause BSD license as
 well; the plugin ships its license as `licenses/LICENSE-Orchid.txt`.
+orchid-pow, the proof-of-work solver, is under the LGPL 3.0, as
+tevador's Equi-X it is ported from; it is shipped unmodified as its own
+jar, `lib/orchid-pow.jar`, which may be replaced, with its licenses in
+`licenses/` and its source in the
+[Orchid repository](https://github.com/mhatta/Orchid/tree/v3.5.0/pow).
 Tor's geoip database, made from the IPFire Location database, is under
 CC BY-SA 4.0; see [geoip/README.txt](geoip/README.txt).

@@ -10,6 +10,7 @@ Versions are the version of Orchid, then the revision of the plugin for it.
   - IPv6 to the first hop (`ClientUseIPv6`, `ClientPreferIPv6ORPort`)
   - one rule for internal addresses: destinations of streams, answers of exits and IPv6 ORPorts of relays
   - fixes for hangs and stuck streams when circuits close or exits end streams
+- Ship orchid-pow 3.5.0 (LGPL-3.0, from Maven Central, checked against its SHA-256), so that onion services that ask for proof of work can be reached
 - The isolation limit is recognised by Orchid's `IsolationLimitException`, no longer by the text of the message
 - `orchid.config`: the options of Orchid 3.5.0 (proof of work, conflux, IPv4 and IPv6)
 
