@@ -16,6 +16,8 @@ Versions are the version of Orchid, then the revision of the plugin for it.
 - Console: circuits whose streams go over a conflux set say so, with the other legs of the set below them; a warning when the computer's clock is more than an hour from the relays'
 - `PluginIsolationFallback=0` in `orchid.config` refuses a connection at the limit of isolation groups instead of using the shared circuits; the console counts the connections that used them
 - Console: no inline JavaScript; the page is sent with a `Content-Security-Policy` header that allows scripts from the plugin's files only, no plugins, no forms and no framing by other sites
+- Console: the version of Orchid is right after an update without a router restart, where the old one was shown
+- Orchid is not started, and the console and the log say why, if the router loaded an Orchid too old for the plugin
 - The isolation limit is recognised by Orchid's `IsolationLimitException`, no longer by the text of the message
 - `orchid.config`: the options of Orchid 3.5.0 (proof of work, conflux, IPv4 and IPv6)
 

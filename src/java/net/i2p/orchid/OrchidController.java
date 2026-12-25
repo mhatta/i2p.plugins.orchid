@@ -52,6 +52,8 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     private final File _configFile;
     private TorClient _client;
     private OrchidLogHandler _logger;
+    /** why Orchid was not started, for the console, or null */
+    private volatile String _startProblem;
     /** tries again to register while another outproxy is registered; guarded by this */
     private RegisterRetry _retry;
     /** what loadConfig() skipped in orchid.config, for the console */
@@ -226,6 +228,15 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         createConfigFile();
         if (_state != INITIALIZED && _state != STOPPED)
             throw new IllegalStateException();
+        if (!OrchidLibrary.isUsable()) {
+            // an Orchid on the router's own class path goes before the plugin's
+            _startProblem = "The router loaded Orchid " + OrchidLibrary.getVersion() +
+                            ", which is too old for this plugin. Restart the router; if that does not help, " +
+                            "look for another Orchid on the router's class path.";
+            IllegalStateException ise = new IllegalStateException(_startProblem);
+            changeState(START_FAILED, ise);
+            throw ise;
+        }
         changeState(STARTING);
         if (_log.shouldLog(Log.INFO))
             _log.info("Starting Orchid plugin...");
@@ -567,6 +578,11 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             }
         }
         return rv;
+    }
+
+    /** Why Orchid was not started, as plain text, or null */
+    public String getStartProblem() {
+        return _startProblem;
     }
 
     /** Whether the plugin uses shared circuits at the limit of isolation groups */
