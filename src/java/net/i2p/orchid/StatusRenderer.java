@@ -117,6 +117,12 @@ class StatusRenderer {
                   "<tr><td colspan=\"4\"><i>Orchid is not running.</i></td></tr>\n</table>\n");
     }
 
+    private static void renderTraffic(StringBuilder buf, long streams, long total) {
+        buf.append("<span title=\"Data of the connections made through the outproxy\">").append(size(streams))
+           .append("</span> <span class=\"nowrap\" title=\"On all connections to relays, with Orchid's own traffic: " +
+                   "bootstrap, directory, circuits and padding\">(").append(size(total)).append(" with Tor's own)</span>");
+    }
+
     private void renderOverview(StringBuilder buf) {
         int percent = _bootstrapPercent;
         String message = _bootstrapMessage;
@@ -132,13 +138,13 @@ class StatusRenderer {
             buf.append("<span title=\"No circuits are built in advance until the next request\">Dormant</span>");
         else
             buf.append("Active");
-        // what the streams carried; the cells that carried them, with all
-        // their overhead and Orchid's own directory traffic, in the title
-        buf.append("</td><td title=\"").append(size(traffic.getBytesRead())).append(" on all connections to relays\">")
-           .append(size(traffic.getStreamBytesRead()))
-           .append("</td><td title=\"").append(size(traffic.getBytesWritten())).append(" on all connections to relays\">")
-           .append(size(traffic.getStreamBytesWritten()))
-           .append("</td></tr>\n");
+        // what the streams carried, and the cells that carried them, with all
+        // their overhead and Orchid's own directory traffic
+        buf.append("</td><td>");
+        renderTraffic(buf, traffic.getStreamBytesRead(), traffic.getBytesRead());
+        buf.append("</td><td>");
+        renderTraffic(buf, traffic.getStreamBytesWritten(), traffic.getBytesWritten());
+        buf.append("</td></tr>\n");
         Long skew = _clockSkew;
         if (skew != null && Math.abs(skew.longValue()) > CLOCK_SKEW_WARN) {
             long s = skew.longValue();
