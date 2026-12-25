@@ -155,7 +155,9 @@ going elsewhere.
 
 The configuration is `plugins/orchid/orchid.config` in the router's
 configuration directory. It is read when the plugin starts: after a
-change, stop and start the plugin under **Config → Plugins**.
+change, stop and start the plugin under **Config → Plugins**. The plugin
+creates it on first start, from the commented default
+`orchid.config.default` beside it; updates leave it as it is.
 
 - Option names are Tor's (see the
   [tor manual](https://gitlab.torproject.org/tpo/core/tor/-/blob/main/doc/man/tor.1.txt)),
@@ -292,7 +294,7 @@ orchid-pow jar from Maven Central, and checks their SHA-256 checksums. It also t
 | Target | Result |
 |---|---|
 | `ant prepare` | the plugin directory, `plugin/`, unsigned |
-| `ant` or `ant plugin` | also `orchid.su3` for new installs and `orchid-update.su3` for updates, signed |
+| `ant` or `ant plugin` | also `orchid.su3`, signed, for new installs and updates alike |
 | `ant clean` | removes what the build made |
 
 ### Signing

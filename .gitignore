@@ -15,3 +15,4 @@
 *.xpi2p
 /SHA256SUMS
 /*_at_*.crt
+/plugin/orchid.config.default

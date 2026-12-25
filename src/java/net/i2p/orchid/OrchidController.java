@@ -60,6 +60,8 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     private static final String DEFAULT_CONFIG_DIR = ".orchid";
     private static final String REGISTERED_NAME = Outproxy.NAME;
     private static final String CONFIG_FILE = "orchid.config";
+    /** shipped in the su3 in place of orchid.config, which an update would overwrite */
+    private static final String DEFAULT_CONFIG_FILE = "orchid.config.default";
     /** Tor's geoip database, relative to the plugin directory */
     private static final String GEOIP_FILE = "geoip/geoip.gz";
     /** isolation keys of destination hosts, for IsolateDestAddr */
@@ -221,6 +223,7 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
      *  @throws IllegalArgumentException if unable to load config from file
      */
     public synchronized void startup() {
+        createConfigFile();
         if (_state != INITIALIZED && _state != STOPPED)
             throw new IllegalStateException();
         changeState(STARTING);
@@ -516,6 +519,26 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
                 if (_log.shouldLog(Log.WARN))
                     _log.warn("Orchid configuration: " + problem);
             }
+        }
+    }
+
+    /**
+     *  A new install has no orchid.config yet: copy the commented default
+     *  shipped with the plugin, so that the user has one to edit.  Never
+     *  replaces an existing file.
+     */
+    private void createConfigFile() {
+        if (_configFile.exists())
+            return;
+        File dflt = new File(_configFile.getParentFile(), DEFAULT_CONFIG_FILE);
+        if (!dflt.exists())
+            return;
+        try {
+            java.nio.file.Files.copy(dflt.toPath(), _configFile.toPath());
+            if (_log.shouldLog(Log.INFO))
+                _log.info("Created " + _configFile + " from " + DEFAULT_CONFIG_FILE);
+        } catch (IOException ioe) {
+            _log.warn("Could not create " + _configFile, ioe);
         }
     }
 

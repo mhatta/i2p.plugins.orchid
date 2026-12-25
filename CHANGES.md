@@ -5,6 +5,8 @@ Versions are the version of Orchid, then the revision of the plugin for it.
 ## 3.5.0-1 — 2026-12
 
 - Signed by `orchid@mail.i2p`, a key used for Orchid only, instead of `mhatta@mail.i2p`. Put `orchid_at_mail.i2p.crt` in `certificates/plugin/`, remove the old plugin, then install this one.
+- Updates from the router: `updateURL.su3` is `http://uogr2wgmxd6ds5bdbrefyrcigh2kcrg673hhrvneo472syb5gfta.b32.i2p/orchid/orchid.su3`
+- One `orchid.su3` for new installs and updates alike, in place of `orchid.su3` and `orchid-update.su3`: it ships `orchid.config.default`, which the plugin copies to `orchid.config` when there is none, so that an update leaves the configuration as it is
 - Use Orchid 3.5.0:
   - conflux: exit streams over two linked circuits to the same exit, when the consensus says so
   - IPv6 to the first hop (`ClientUseIPv6`, `ClientPreferIPv6ORPort`)
