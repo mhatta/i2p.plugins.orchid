@@ -2,6 +2,16 @@
 
 Versions are the version of Orchid, then the revision of the plugin for it.
 
+## 3.6.0-1 — 2026-12
+
+- Use Orchid 3.6.0:
+  - `ExitNodes`, `EntryNodes`, `ExcludeNodes` and `ExcludeExitNodes` in `orchid.config` work; up to 3.5.0 they had no effect. `ExcludeNodes` applies to middle relays too
+  - an entry of these lists that cannot be read keeps Orchid from starting, instead of being left out silently
+  - onion services with a subdomain (`www.example.onion`) can be reached
+  - at the limit of isolation groups to an onion service, the circuit idle for longest makes room; before, the service could not be reached until its circuits were too old
+  - time limits for whole handshakes and directory answers, so that a relay or bridge that sends a byte now and then does not hold Orchid up
+- orchid-pow stays at 3.5.0: it has not changed
+
 ## 3.5.0-1 — 2026-12
 
 - Signed by `orchid@mail.i2p`, a key used for Orchid only, instead of `mhatta@mail.i2p`. Put `orchid_at_mail.i2p.crt` in `certificates/plugin/`, remove the old plugin, then install this one.

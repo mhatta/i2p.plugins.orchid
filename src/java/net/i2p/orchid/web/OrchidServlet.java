@@ -14,6 +14,7 @@ import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import com.subgraph.orchid.Tor;
 import com.subgraph.orchid.TorConfig;
 import com.subgraph.orchid.config.TorConfigProperties;
 
@@ -22,7 +23,6 @@ import net.i2p.app.ClientAppManager;
 import net.i2p.app.ClientAppState;
 import net.i2p.data.DataHelper;
 import net.i2p.orchid.OrchidController;
-import net.i2p.orchid.OrchidLibrary;
 import net.i2p.util.I2PAppThread;
 import net.i2p.util.Log;
 import net.i2p.util.Translate;
@@ -204,7 +204,7 @@ public class OrchidServlet extends HttpServlet {
         }
         out.write("</td>" +
                   "<td  align=\"center\">" +
-                  DataHelper.escapeHTML(OrchidLibrary.getVersion()) + "</td></tr>\n</table>\n</td></tr>\n");
+                  DataHelper.escapeHTML(Tor.getFullVersion()) + "</td></tr>\n</table>\n</td></tr>\n");
         if (c == null || !c.isRegistered())
             out.write(outproxyWarning(c));
         if (c != null) {

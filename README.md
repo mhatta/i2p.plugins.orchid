@@ -1,7 +1,7 @@
 # Orchid outproxy plugin for I2P
 
 [![Release](https://img.shields.io/github/v/release/mhatta/i2p.plugins.orchid?sort=semver)](https://github.com/mhatta/i2p.plugins.orchid/releases)
-[![Orchid](https://img.shields.io/badge/Orchid-3.5.0-7b5ea7)](https://github.com/mhatta/Orchid/releases/tag/v3.5.0)
+[![Orchid](https://img.shields.io/badge/Orchid-3.6.0-7b5ea7)](https://github.com/mhatta/Orchid/releases/tag/v3.6.0)
 [![I2P](https://img.shields.io/badge/I2P-2.11.0%2B-2c4a7e)](https://i2p.net/)
 [![Java](https://img.shields.io/badge/Java-17%2B-e76f00)](https://openjdk.org/)
 [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE.txt)

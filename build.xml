@@ -3,17 +3,18 @@
     <property file="override.properties"/>
 
     <!-- Orchid, from its GitHub release; checked against SHA256SUMS of the release -->
-    <property name="orchid.version" value="3.5.0" />
-    <property name="orchid.sha256" value="e54a0c51ffecad531198236cfbb1dbb7e4d61e967493f95a383451403817dcd0" />
+    <property name="orchid.version" value="3.6.0" />
+    <property name="orchid.sha256" value="6bd88fbdc4e3bbd353bae7e0bb8e8024187550c2146ad3a04c0ce73b51a88df8" />
     <property name="orchid.url" value="https://github.com/mhatta/Orchid/releases/download/v${orchid.version}/Orchid-${orchid.version}.jar" />
     <property name="orchid.jar" location="lib/Orchid-${orchid.version}.jar" />
 
     <!--
       orchid-pow, the solver of the proof of work that onion services under
       attack ask for (Equi-X), from Maven Central.  LGPL-3.0, kept in a jar
-      of its own; Orchid finds it on the class path.
+      of its own; Orchid finds it on the class path.  Its version is its own
+      too: the source has not changed since 3.5.0.
     -->
-    <property name="orchid.pow.version" value="${orchid.version}" />
+    <property name="orchid.pow.version" value="3.5.0" />
     <property name="orchid.pow.sha256" value="1220e970824befd66767d36feedf99748eda2b05aac0ee7c1fb31f74d9ad903f" />
     <property name="orchid.pow.url" value="https://repo1.maven.org/maven2/org/mhatta/orchid-pow/${orchid.pow.version}/orchid-pow-${orchid.pow.version}.jar" />
     <property name="orchid.pow.jar" location="lib/orchid-pow-${orchid.pow.version}.jar" />

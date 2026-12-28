@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Properties;
 
 import com.subgraph.orchid.IsolationLimitException;
+import com.subgraph.orchid.Tor;
 import com.subgraph.orchid.TorClient;
 import com.subgraph.orchid.TorConfig;
 import com.subgraph.orchid.TorInitializationListener;
@@ -230,7 +231,7 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
             throw new IllegalStateException();
         if (!OrchidLibrary.isUsable()) {
             // an Orchid on the router's own class path goes before the plugin's
-            _startProblem = "The router loaded Orchid " + OrchidLibrary.getVersion() +
+            _startProblem = "The router loaded Orchid " + Tor.getFullVersion() +
                             ", which is too old for this plugin. Restart the router; if that does not help, " +
                             "look for another Orchid on the router's class path.";
             IllegalStateException ise = new IllegalStateException(_startProblem);
