@@ -13,7 +13,9 @@ Versions are the version of Orchid, then the revision of the plugin for it.
 - orchid-pow stays at 3.5.0: it has not changed
 - Console: when Orchid does not start, the page says why
 
-## 3.5.0-1 — 2026-12
+## 3.5.0-1 — not released
+
+Its changes are in 3.6.0-1.
 
 - Signed by `orchid@mail.i2p`, a key used for Orchid only, instead of `mhatta@mail.i2p`. Put `orchid_at_mail.i2p.crt` in `certificates/plugin/`, remove the old plugin, then install this one.
 - Updates from the router: `updateURL.su3` is `http://uogr2wgmxd6ds5bdbrefyrcigh2kcrg673hhrvneo472syb5gfta.b32.i2p/orchid/orchid.su3`

@@ -82,7 +82,7 @@ signer it does not know, so first:
 
 ### Upgrading from 3.3.0-1 or earlier
 
-From 3.5.0-1 the plugin is signed by `orchid@mail.i2p`, a key of its own,
+From 3.6.0-1 the plugin is signed by `orchid@mail.i2p`, a key of its own,
 instead of `mhatta@mail.i2p`. A router refuses to update a plugin to one
 signed by someone else, so put `orchid_at_mail.i2p.crt` in place as
 above, remove the old plugin (**Config → Plugins → Delete**), then
