@@ -2,7 +2,7 @@
 
 Versions are the version of Orchid, then the revision of the plugin for it.
 
-## 3.6.0-1 — 2026-12
+## 3.6.0-1 — 2026-12-28
 
 - Use Orchid 3.6.0:
   - `ExitNodes`, `EntryNodes`, `ExcludeNodes` and `ExcludeExitNodes` in `orchid.config` work; up to 3.5.0 they had no effect. `ExcludeNodes` applies to middle relays too
@@ -35,7 +35,7 @@ Its changes are in 3.6.0-1.
 - The isolation limit is recognised by Orchid's `IsolationLimitException`, no longer by the text of the message
 - `orchid.config`: the options of Orchid 3.5.0 (proof of work, conflux, IPv4 and IPv6)
 
-## 3.3.0-1 — 2026-12
+## 3.3.0-1 — 2026-12-11
 
 - Use Orchid 3.3.0:
   - obfs4 bridges, in pure Java, with no pluggable transport program
