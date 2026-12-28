@@ -229,6 +229,7 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         createConfigFile();
         if (_state != INITIALIZED && _state != STOPPED)
             throw new IllegalStateException();
+        _startProblem = null;
         if (!OrchidLibrary.isUsable()) {
             // an Orchid on the router's own class path goes before the plugin's
             _startProblem = "The router loaded Orchid " + Tor.getFullVersion() +
@@ -258,6 +259,8 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
                 _logger.close();
                 _logger = null;
             }
+            // such as an entry of ExitNodes that Orchid cannot read
+            _startProblem = t.getMessage() != null ? t.getMessage() : t.toString();
             changeState(START_FAILED, t);
             throw t;
         }

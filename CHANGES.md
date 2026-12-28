@@ -11,6 +11,7 @@ Versions are the version of Orchid, then the revision of the plugin for it.
   - at the limit of isolation groups to an onion service, the circuit idle for longest makes room; before, the service could not be reached until its circuits were too old
   - time limits for whole handshakes and directory answers, so that a relay or bridge that sends a byte now and then does not hold Orchid up
 - orchid-pow stays at 3.5.0: it has not changed
+- Console: when Orchid does not start, the page says why
 
 ## 3.5.0-1 — 2026-12
 
