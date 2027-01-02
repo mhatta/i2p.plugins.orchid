@@ -3,8 +3,8 @@
     <property file="override.properties"/>
 
     <!-- Orchid, from its GitHub release; checked against SHA256SUMS of the release -->
-    <property name="orchid.version" value="3.6.0" />
-    <property name="orchid.sha256" value="6bd88fbdc4e3bbd353bae7e0bb8e8024187550c2146ad3a04c0ce73b51a88df8" />
+    <property name="orchid.version" value="3.6.1" />
+    <property name="orchid.sha256" value="bc0ad76f2e575e1316a65563966824196e32275750f69df8c5c337322160ebf5" />
     <property name="orchid.url" value="https://github.com/mhatta/Orchid/releases/download/v${orchid.version}/Orchid-${orchid.version}.jar" />
     <property name="orchid.jar" location="lib/Orchid-${orchid.version}.jar" />
 

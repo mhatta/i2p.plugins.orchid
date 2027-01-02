@@ -2,6 +2,18 @@
 
 Versions are the version of Orchid, then the revision of the plugin for it.
 
+## 3.6.1-1 — 2027-01
+
+- Use Orchid 3.6.1:
+  - a destination that three exits cannot reach fails at once; before, Orchid tried again for two minutes
+  - with `ExitNodes`, a request to a port that no allowed exit serves no longer stops every other connection for an hour
+  - an exit or an onion service can no longer cut off all other connections, or fill the memory, with malformed or tiny cells
+  - circuits go on being built after an error; before, one such error, as with a consensus without bandwidth weights, ended it until the restart
+  - Orchid works with a consensus that expired within a day, as when the clock is a few hours ahead
+  - a bridge that was away at the start is asked again
+  - the entry guards are no longer lost when the router is killed while they are saved
+- orchid-pow stays at 3.5.0: it has not changed
+
 ## 3.6.0-1 — 2026-12-28
 
 - Use Orchid 3.6.0:
