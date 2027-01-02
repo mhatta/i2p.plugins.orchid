@@ -2,7 +2,7 @@
 
 Versions are the version of Orchid, then the revision of the plugin for it.
 
-## 3.6.1-1 — 2027-01
+## 3.6.1-1 — 2027-0-02
 
 - Use Orchid 3.6.1:
   - a destination that three exits cannot reach fails at once; before, Orchid tried again for two minutes
