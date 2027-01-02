@@ -439,6 +439,8 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
      *  The host as I2PTunnel gives it, without surrounding spaces and
      *  without one final dot: "example.com." and "example.com" are the
      *  same host, for the .i2p check and for isolation.
+     *
+     *  @return "" if there is none, or more than one dot at the end
      */
     static String normalizeHost(String host) {
         if (host == null)
@@ -446,6 +448,10 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         String rv = host.trim();
         if (rv.endsWith(".") && rv.length() > 1)
             rv = rv.substring(0, rv.length() - 1);
+        // Orchid takes off one dot more: "example.i2p.." would pass the
+        // .i2p check and go to the exit as "example.i2p"
+        if (rv.endsWith("."))
+            return "";
         return rv;
     }
 
