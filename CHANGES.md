@@ -13,6 +13,14 @@ Versions are the version of Orchid, then the revision of the plugin for it.
   - a bridge that was away at the start is asked again
   - the entry guards are no longer lost when the router is killed while they are saved
 - orchid-pow stays at 3.5.0: it has not changed
+- A host name with two dots at its end, `example.i2p..`, no longer passes the check that keeps I2P names from Tor
+- `orchid.config`:
+  - a line that is not `name=value`, such as `ExitNodes {de}` as in a torrc, is reported; before, it was ignored without a word
+  - a bridge line written as in a torrc is no longer repeated in the router log and on the plugin's page
+  - several `bridge=` lines all count; before, only the last one did
+  - an option given twice is reported; the last one counts
+  - Orchid is not started, and the page says why, when the file cannot be read, when `useBridges` is not 0 or 1, and when it is 1 without a bridge that can be used. Before, it connected without bridges, or waited without end
+- An error while Orchid starts, as with a class that cannot be loaded, is shown on the page instead of *Starting...*
 
 ## 3.6.0-1 — 2026-12-28
 

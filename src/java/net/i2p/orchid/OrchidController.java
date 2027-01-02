@@ -14,10 +14,15 @@ import java.io.PrintWriter;
 import java.net.ConnectException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Properties;
+import java.util.Map;
+import java.util.Set;
 
 import com.subgraph.orchid.IsolationLimitException;
 import com.subgraph.orchid.Tor;
@@ -69,7 +74,6 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
     private static final String GEOIP_FILE = "geoip/geoip.gz";
     /** isolation keys of destination hosts, for IsolateDestAddr */
     private static final String DEST_KEY_PREFIX = "i2p-outproxy:";
-    /** start of Orchid's message when all its isolation groups are busy */
     /** how often to try again to register as the outproxy */
     static long REGISTER_RETRY_MS = 60*1000;
 
@@ -79,6 +83,15 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
      *  default): use the shared circuits; 0: refuse the connection.
      */
     public static final String OPT_ISOLATION_FALLBACK = "PluginIsolationFallback";
+
+    /**
+     *  Options, in lower case, that keep the user from what they want to
+     *  avoid: a direct connection to Tor, or some relays.  Skipping a bad
+     *  one would do just that, so Orchid is not started instead.
+     */
+    private static final Set<String> MUST_BE_READ = new HashSet<String>(Arrays.asList(new String[] {
+        "usebridges", "entrynodes", "exitnodes", "excludenodes", "excludeexitnodes"
+    }));
     private volatile boolean _isolationFallback = true;
     private final java.util.concurrent.atomic.AtomicLong _unisolated = new java.util.concurrent.atomic.AtomicLong();
 
@@ -246,11 +259,14 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         try {
             _logger = new OrchidLogHandler(_context);
             _client = new TorClient();
-            configure(_client.getConfig(), true);
+            String unsafe = configure(_client.getConfig(), true);
+            if (unsafe != null)
+                throw new IllegalArgumentException(CONFIG_FILE + ": " + unsafe);
             _client.addInitializationListener(this);
             _client.start();
-        } catch (RuntimeException t) {
-            // TorException extends RuntimeException
+        } catch (RuntimeException | Error t) {
+            // TorException extends RuntimeException; an Error, such as a
+            // class that cannot be loaded, would leave the state at STARTING
             if (_client != null) {
                 _client.close();
                 _client = null;
@@ -260,8 +276,8 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
                 _logger = null;
             }
             // such as an entry of ExitNodes that Orchid cannot read
-            _startProblem = t.getMessage() != null ? t.getMessage() : t.toString();
-            changeState(START_FAILED, t);
+            _startProblem = t instanceof Exception && t.getMessage() != null ? t.getMessage() : t.toString();
+            changeState(START_FAILED, t instanceof Exception ? (Exception) t : new Exception(t));
             throw t;
         }
         if (_mgr != null) {
@@ -484,8 +500,9 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
      *  The plugin's defaults, then orchid.config.
      *
      *  @param log whether to log what orchid.config holds and what was skipped
+     *  @return why Orchid must not be started with it, or null
      */
-    private void configure(TorConfig tc, boolean log) {
+    private String configure(TorConfig tc, boolean log) {
         tc.setDataDirectory(_configDir);
         // I2PTunnel cannot isolate its clients by credentials, as Tor
         // Browser does; isolate by destination host instead
@@ -494,35 +511,38 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         if (geoip.exists())
             tc.setGeoipFile(geoip);
         // after the defaults above, so that orchid.config may override them
-        loadConfig(tc, log);
+        return loadConfig(tc, log);
     }
 
     /**
      *  Set tc from orchid.config, if there is one.
      *  Option names and values are those of TorConfigProperties
      *  (Tor's names, case insensitive; values as in a torrc).
+     *
+     *  @return why Orchid must not be started with it, or null
      */
-    private void loadConfig(TorConfig tc, boolean log) {
+    private String loadConfig(TorConfig tc, boolean log) {
         if (!_configFile.exists()) {
             _configProblems = Collections.emptyList();
-            return;
+            return null;
         }
-        Properties p;
+        List<String> problems = new ArrayList<String>();
+        Map<String, String> options;
+        String unsafe;
         try {
-            p = readConfigFile(_configFile);
+            options = new LinkedHashMap<String, String>();
+            unsafe = readConfigFile(_configFile, options, problems);
         } catch (IOException ioe) {
-            _configProblems = Collections.singletonList("Cannot read " + _configFile + ": " + ioe.getMessage());
+            // it may ask for bridges
+            String problem = "cannot read the file: " + ioe;
+            _configProblems = Collections.singletonList(problem);
             if (log && _log.shouldLog(Log.WARN))
-                _log.warn("Error loading Orchid config file \n* Reason: " + ioe.getMessage());
-            return;
+                _log.warn(CONFIG_FILE + ": " + problem);
+            return problem;
         }
-        List<String> problems = new java.util.ArrayList<String>();
         boolean fallback = true;
-        for (String name : p.stringPropertyNames()) {
-            if (!name.equalsIgnoreCase(OPT_ISOLATION_FALLBACK))
-                continue;
-            String v = p.getProperty(name);
-            p.remove(name);
+        String v = options.remove(OPT_ISOLATION_FALLBACK.toLowerCase(Locale.US));
+        if (v != null) {
             if (v.equals("0"))
                 fallback = false;
             else if (!v.equals("1"))
@@ -530,10 +550,19 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
         }
         _isolationFallback = fallback;
         if (log && _log.shouldLog(Log.INFO))
-            _log.info("Loading " + p.size() + " Orchid configuration options");
+            _log.info("Loading " + options.size() + " Orchid configuration options");
         // unknown, obsolete and bad options are skipped and reported here;
         // bridge lines and passwords are not repeated in the messages
-        problems.addAll(TorConfigProperties.apply(tc, p));
+        for (Map.Entry<String, String> e : options.entrySet()) {
+            List<String> p = TorConfigProperties.apply(tc, Collections.singletonMap(e.getKey(), e.getValue()));
+            problems.addAll(p);
+            if (unsafe == null && !p.isEmpty() && MUST_BE_READ.contains(e.getKey()))
+                unsafe = p.get(0);
+        }
+        if (unsafe == null && tc.getUseBridges() && tc.getBridges().isEmpty())
+            // Orchid would wait for one without a word
+            unsafe = "UseBridges is 1, but there is no bridge line that can be used" +
+                     (problems.isEmpty() ? "" : ": " + problems);
         _configProblems = Collections.unmodifiableList(problems);
         if (log) {
             for (String problem : problems) {
@@ -541,6 +570,7 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
                     _log.warn("Orchid configuration: " + problem);
             }
         }
+        return unsafe;
     }
 
     /**
@@ -568,26 +598,51 @@ public class OrchidController implements ClientApp, TorInitializationListener, O
      *  # or ; are comments.  Unlike DataHelper.loadProps(), a # later in
      *  a line is kept, as bridge lines may hold one (a webtunnel URL with
      *  a fragment), and cutting them short would go unnoticed.
+     *
+     *  Names are without regard to case.  Of an option given twice, the
+     *  last one counts, as in Tor, but every bridge does, also if all are
+     *  named "bridge", as in a torrc.
+     *
+     *  @param options out: in lower case, in the order of the file
+     *  @param problems out: what was skipped, without the text of the
+     *         line, which may be a bridge line
+     *  @return why Orchid must not be started with it, or null
      */
-    static Properties readConfigFile(File f) throws IOException {
-        Properties rv = new Properties();
+    static String readConfigFile(File f, Map<String, String> options, List<String> problems) throws IOException {
+        String unsafe = null;
+        int bridges = 0;
         try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
             String line;
-            boolean first = true;
+            int n = 0;
             while ((line = in.readLine()) != null) {
-                if (first && line.startsWith("\uFEFF"))
+                n++;
+                if (n == 1 && line.startsWith("\uFEFF"))
                     line = line.substring(1);
-                first = false;
                 line = line.trim();
                 if (line.isEmpty() || line.charAt(0) == '#' || line.charAt(0) == ';')
                     continue;
                 int split = line.indexOf('=');
-                if (split <= 0)
+                String name = split > 0 ? line.substring(0, split).trim().toLowerCase(Locale.US) : "";
+                // "ExitNodes {de}" as in a torrc, or "Bridge obfs4 ... cert=...",
+                // where the = is not the one after the name
+                if (name.isEmpty() || name.indexOf(' ') >= 0 || name.indexOf('\t') >= 0) {
+                    String problem = "line " + n + ": not of the form name=value";
+                    problems.add(problem);
+                    if (unsafe == null && MUST_BE_READ.contains(line.split("[\\s=]", 2)[0].toLowerCase(Locale.US)))
+                        unsafe = problem;
                     continue;
-                rv.setProperty(line.substring(0, split).trim(), line.substring(split + 1).trim());
+                }
+                String value = line.substring(split + 1).trim();
+                if (name.matches("bridge(\\.[0-9]+)?")) {
+                    // a bad one is reported by this name
+                    if (!value.isEmpty())
+                        options.put("bridge." + (++bridges), value);
+                } else if (options.put(name, value) != null) {
+                    problems.add("line " + n + ": " + name + " was given before; this one counts");
+                }
             }
         }
-        return rv;
+        return unsafe;
     }
 
     /** Why Orchid was not started, as plain text, or null */

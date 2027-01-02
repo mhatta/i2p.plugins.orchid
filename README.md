@@ -165,11 +165,16 @@ creates it on first start, from the commented default
 - Values are written as in a `torrc`: booleans as `1` or `0`, intervals
   as a number and a unit (`10 minutes`), lists separated by commas, and
   `auto` where Tor accepts it.
+- One option per line, as `name=value`. Of an option given twice the
+  last one counts, except for `bridge`.
 - Unknown, obsolete or bad options are skipped; they are listed in the
   router log and on the plugin's page.
-- An entry of `exitNodes`, `entryNodes`, `excludeNodes` or
-  `excludeExitNodes` that Orchid cannot read keeps it from starting, so
-  that a slip does not lift the limit; the plugin's page says which.
+- Some mistakes keep Orchid from starting, so that a slip does not
+  connect you to Tor without your bridges, or through relays that you
+  meant to avoid; the plugin's page says what is wrong. These are an
+  `orchid.config` that cannot be read, a bad `useBridges`, `useBridges=1`
+  without a bridge that can be used, and an entry of `exitNodes`,
+  `entryNodes`, `excludeNodes` or `excludeExitNodes` that cannot be read.
   These lists work since 3.6.0-1: with earlier versions they had no
   effect, so check them when you update.
 - A line is a comment only if it starts with `#`. A `#` after a value
@@ -192,7 +197,8 @@ isolateDestAddr=0
 ### Bridges
 
 Where Tor is blocked, set `useBridges=1` and give one bridge line per
-property, as `bridge`, `bridge.1`, `bridge.2`, and so on. Bridge lines
+property, as `bridge`, `bridge.1`, `bridge.2`, and so on, or all as
+`bridge`. Messages about them count them from `bridge.1`. Bridge lines
 can be had from <https://bridges.torproject.org/>.
 
 ```properties
@@ -268,7 +274,7 @@ The plugin's page counts the bridge lines but does not show them.
 
 - Orchid's messages are in the router log (**Logs** in the console),
   tagged `[Orchid]`. For more detail, set `com.subgraph.orchid` to
-  `DEBUG` under **Config → Logging**.
+  `DEBUG` under **Config → Logging**, then stop and start the plugin.
 - If the plugin's page shows the bootstrap stuck below 100%, Tor is
   probably blocked where the router runs: try [bridges](#bridges).
 - Options that Orchid did not accept are listed at the top of the
